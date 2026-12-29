@@ -1,7 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- ANXHIFY mark: the vinyl ring, the play centre and the floating note. -->
-  <circle cx="512" cy="512" r="262" stroke="currentColor" stroke-width="76"/>
-  <path d="M474 444 L588 512 L474 580 Z" fill="currentColor"/>
-  <path d="M742 292 v150" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>
-  <path d="M742 442 a34 26 0 1 0 14 22 v-150 a10 10 0 0 1 8 -10 l52 -12 a8 8 0 0 1 10 8 v106" fill="currentColor"/>
-</svg>
