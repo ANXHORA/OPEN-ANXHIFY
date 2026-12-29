@@ -13,6 +13,7 @@ import { useSignedIn } from '@/data/music/queries';
 import { Glyph, LinkRow } from './SettingsPage';
 import { CanvasToggle, DiscordIntegration, SpotifyIntegration, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
+import { AnxhoraIdCard } from '@/components/AnxhoraIdCard';
 
 function youtubeText(auth: ReturnType<typeof useYtAuth>): string {
   if (auth.state === 'checking') return 'Checking…';
@@ -47,6 +48,9 @@ export default function AccountSettingsPage() {
     <div className={settingsUi.centered}>
       <PageHeader title="Account & Integrations" back fallback="/settings" />
       <div className={settingsUi.body}>
+        <section className={settingsUi.group}>
+          <AnxhoraIdCard />
+        </section>
         <section className={settingsUi.group}>
           <div className={settingsUi.integration}>
             <Glyph Icon={SiYoutubemusic} color="#ffffff" ink="#ff0033" />
