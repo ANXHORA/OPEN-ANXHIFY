@@ -10,3 +10,5 @@ $ vite
 [2m8:04:34 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/styles/global.css, /src/shell/MeshBackdrop.tsx[22m
 [2m8:04:34 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/src/shell/MeshBackdrop.tsx[22m Could not Fast Refresh ("warmMeshBackdrop" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
 [2m8:04:34 pm[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/shell/PlayerBar.tsx[22m
+[2m8:31:24 pm[22m [36m[1m[vite][22m[39m [32m.env.local changed, restarting server...[39m
+[2m8:31:25 pm[22m [36m[1m[vite][22m[39m server restarted.
