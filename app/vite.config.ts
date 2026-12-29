@@ -27,6 +27,8 @@ function requirePartyServer(mode: string): void {
 export default defineConfig(({ command, mode }) => {
   if (command === 'build') requirePartyServer(mode);
   return {
+    // Mounted under a path on the site when VITE_BASE is set (e.g. /web/).
+    base: process.env.VITE_BASE || '/',
     plugins: [react(), tailwindcss()],
     define: {
       DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),

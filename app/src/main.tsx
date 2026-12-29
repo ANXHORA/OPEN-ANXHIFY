@@ -6,7 +6,8 @@ import { queryClient } from '@/lib/queryClient';
 import { routes } from '@/routes';
 import '@/styles/global.css';
 
-const router = createBrowserRouter(routes);
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
+const router = createBrowserRouter(routes, { basename: basename || undefined });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
