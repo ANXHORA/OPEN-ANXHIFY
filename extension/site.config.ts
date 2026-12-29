@@ -1,6 +1,9 @@
 /** The web player's production origin. */
 export const PRODUCTION_ORIGIN = 'https://anxhify.anxhora.shop';
 
+/** The web player is served under /web on this host. */
+const WEB_PLAYER_ORIGIN = 'https://web.anxhify.anxhora.shop';
+
 /** The same site at its Cloudflare Pages address (the production branch's deploy). */
 const PAGES_ORIGIN = 'https://anxhify-8bw.pages.dev';
 
@@ -19,7 +22,7 @@ const DEV_ORIGIN = 'http://localhost:5173';
  */
 export const SITE_ORIGINS: string[] = (
   process.env.ANXHIFY_SITE_ORIGINS ??
-  [PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.ANXHIFY_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
+  [PRODUCTION_ORIGIN, WEB_PLAYER_ORIGIN, PAGES_ORIGIN, ...(process.env.ANXHIFY_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
 )
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
