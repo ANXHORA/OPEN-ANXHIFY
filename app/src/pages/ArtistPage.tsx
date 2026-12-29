@@ -520,8 +520,8 @@ export default function ArtistPage() {
 
   const hasWindowControls = Boolean(desktop?.windowControls && desktop.platform !== 'darwin');
   const shareUrl = data.id.startsWith('UC')
-    ? `https://music.youtube.com/channel/${data.id}`
-    : `https://music.youtube.com/browse/${data.id}`;
+    ? `https://anxhify.anxhora.shop/artist/${data.id}`
+    : `https://anxhify.anxhora.shop/artist/${data.id}`;
 
   const heroGlassStyle = {
     aspectRatio: String(heroAspect),

@@ -99,8 +99,9 @@ export type TrackMenuVariant = 'outside' | 'now-playing';
 
 const isAddonKey = (videoId: string) => videoId.startsWith('src:');
 
-/** The link YouTube Music's own Share gives. */
-const shareUrl = (videoId: string) => `https://music.youtube.com/watch?v=${videoId}`;
+/** ANXHIFY share link — opens the song page (and hands off to the app). */
+const ANXHIFY_SHARE_BASE = 'https://anxhify.anxhora.shop';
+const shareUrl = (videoId: string) => `${ANXHIFY_SHARE_BASE}/song/${videoId}`;
 
 export function PlaylistChoices({
   videoId,

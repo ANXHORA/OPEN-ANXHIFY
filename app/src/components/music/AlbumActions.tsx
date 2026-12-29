@@ -49,8 +49,8 @@ export function sortAlbumTracks(tracks: Track[], sort: AlbumSortOrder): Track[] 
     .map((entry) => entry.track);
 }
 
-export const albumShareUrl = (albumId: string) => `https://music.youtube.com/browse/${albumId}`;
-export const playlistShareUrl = (playlistId: string) => `https://music.youtube.com/playlist?list=${playlistId.replace(/^VL/, '')}`;
+export const albumShareUrl = (albumId: string) => `https://anxhify.anxhora.shop/album/${albumId}`;
+export const playlistShareUrl = (playlistId: string) => `https://anxhify.anxhora.shop/playlist/${playlistId.replace(/^VL/, '')}`;
 export const spotifyPlaylistShareUrl = (playlistId: string) => `https://open.spotify.com/playlist/${playlistId}`;
 
 /** Shared sort + inline search state and handlers for album and playlist detail pages. */
