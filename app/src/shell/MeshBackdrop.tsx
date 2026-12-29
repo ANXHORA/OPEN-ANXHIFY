@@ -77,24 +77,27 @@ void main() {
   float pool3 = exp(-dot(d3, d3) * 1.15);
 
   vec3 color = uDeep;
-  color = mix(color, uPrim, clamp(pool1 * 0.76 + pool3 * 0.32, 0.0, 0.86));
-  color = mix(color, uAcc * 0.88, clamp(pool2 * 0.46, 0.0, 0.56));
+  color = mix(color, uPrim, clamp(pool1 * 0.94 + pool3 * 0.46, 0.0, 0.94));
+  color = mix(color, uAcc * 1.0, clamp(pool2 * 0.62, 0.0, 0.72));
 
   // ONE single slow, sweeping, heavily blurred curved line arching across the frame.
   vec2 rp = rotVec(uRot, p);
-  float curve = 0.16 * sin(rp.x * 1.85 + t * 0.17) + 0.06 * cos(rp.x * 1.1 - t * 0.11);
+  float curve = 0.19 * sin(rp.x * 1.85 + t * 0.34) + 0.075 * cos(rp.x * 1.1 - t * 0.21);
   float dist = rp.y - curve;
 
   // Wide atmospheric halo + velvety blurred ribbon spine (never sharp, never repeats).
   float halo = exp(-dist * dist * 6.5);
   float core = exp(-dist * dist * 20.0);
   vec3 lineTint = mix(uPrim, uAcc, 0.72);
-  color = mix(color, lineTint, halo * 0.44);
-  color += lineTint * (core * 0.28);
+  color = mix(color, lineTint, halo * 0.60);
+  color += lineTint * (core * 0.62 + pow(core, 0.55) * 0.22);
+  color += lineTint * (halo * halo * 0.18);
 
   // Subtle contrast shaping and luminance ceiling so white lyrics stay effortlessly legible.
   color = clamp(color, 0.0, 1.0);
-  color = mix(color, color * color * (3.0 - 2.0 * color), 0.22);
+  float satLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = clamp(mix(vec3(satLuma), color, 1.32), 0.0, 1.0);
+  color = mix(color, color * color * (3.0 - 2.0 * color), 0.30);
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
   if (luma > 0.44) {
     float target = 0.44 + (luma - 0.44) * 0.28;
@@ -180,7 +183,7 @@ function webglRenderer(canvas: HTMLCanvasElement): ShaderRenderer | null {
       const acc = mixK > 0.001 ? mixVec3(trioA.acc, trioB.acc, mixK) : trioA.acc;
 
       // Glacial Apple TV-like drift (~45-90s cycles) and gentle diagonal curve rock.
-      const angle = -0.26 + 0.22 * Math.sin(seconds * 0.075);
+      const angle = -0.26 + 0.30 * Math.sin(seconds * 0.14);
 
       gl.uniform2f(uRes, width, height);
       gl.uniform1f(uTime, seconds);
@@ -189,10 +192,10 @@ function webglRenderer(canvas: HTMLCanvasElement): ShaderRenderer | null {
       gl.uniform3f(uAcc, acc[0], acc[1], acc[2]);
       gl.uniform4f(
         uOrbit,
-        -0.42 + 0.26 * Math.sin(seconds * 0.085),
-        -0.18 + 0.22 * Math.cos(seconds * 0.072),
-        0.44 + 0.24 * Math.cos(seconds * 0.079),
-        0.16 + 0.22 * Math.sin(seconds * 0.068),
+        -0.42 + 0.32 * Math.sin(seconds * 0.15),
+        -0.18 + 0.28 * Math.cos(seconds * 0.13),
+        0.44 + 0.30 * Math.cos(seconds * 0.14),
+        0.16 + 0.28 * Math.sin(seconds * 0.12),
       );
       gl.uniform2f(uRot, Math.cos(angle), Math.sin(angle));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -226,8 +229,8 @@ function canvasRenderer(canvas: HTMLCanvasElement): ShaderRenderer | null {
       for (let i = 0; i < count; i++) {
         const col = i % GRID;
         const row = Math.floor(i / GRID);
-        const cx = ((col + 0.5) / GRID + 0.14 * Math.sin(seconds * 0.08 + i)) * sw;
-        const cy = ((row + 0.5) / GRID + 0.14 * Math.cos(seconds * 0.07 + i)) * sh;
+        const cx = ((col + 0.5) / GRID + 0.16 * Math.sin(seconds * 0.15 + i)) * sw;
+        const cy = ((row + 0.5) / GRID + 0.16 * Math.cos(seconds * 0.13 + i)) * sh;
         const tint = (col + row) % 2 === 0 ? prim : acc;
         const gradient = context.createRadialGradient(cx, cy, 0, cx, cy, 0.7 * side);
         gradient.addColorStop(0, cssRgb(tint, 0.85));
