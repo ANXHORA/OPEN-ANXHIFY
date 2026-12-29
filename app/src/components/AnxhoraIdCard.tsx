@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import {
   clearAnxhoraSession,
@@ -7,16 +7,18 @@ import {
   subscribeAnxhora,
 } from '@/anxhora/session';
 import { ANXHORA_SUPABASE_ANON_KEY, ANXHORA_SUPABASE_URL } from '@/anxhora/config';
+import { syncAnxhora } from '@/anxhora/sync';
 
 function useAnxhoraSession() {
   return useSyncExternalStore(subscribeAnxhora, getAnxhoraSession, () => null);
 }
 
-/** ANXHORA ID card for Settings → Account. */
+/** ANXHORA ID card for Settings -> Account. */
 export function AnxhoraIdCard() {
   const session = useAnxhoraSession();
   const location = useLocation();
   const [email, setEmail] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'ok' | 'error'>('idle');
 
   useEffect(() => {
     let cancelled = false;
@@ -37,22 +39,47 @@ export function AnxhoraIdCard() {
     };
   }, [session]);
 
+  const runSync = useCallback(() => {
+    if (!session) return;
+    setSyncState('syncing');
+    void syncAnxhora(session).then((r) => setSyncState(r.ok ? 'ok' : 'error'));
+  }, [session]);
+
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
         <p className="truncate text-[15px] font-medium">ANXHORA ID</p>
         <p className="truncate text-[13px] opacity-60">
-          {session ? (email ?? 'Signed in') : 'Same account on web and the Android app'}
+          {session
+            ? (email ?? 'Signed in') +
+              (syncState === 'syncing'
+                ? ' · syncing…'
+                : syncState === 'ok'
+                  ? ' · synced'
+                  : syncState === 'error'
+                    ? ' · sync failed'
+                    : '')
+            : 'Same account on web and the Android app'}
         </p>
       </div>
       {session ? (
-        <button
-          type="button"
-          onClick={() => clearAnxhoraSession()}
-          className="shrink-0 rounded-full border border-white/15 px-4 py-1.5 text-[13px] font-medium hover:bg-white/10"
-        >
-          Sign out
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={runSync}
+            disabled={syncState === 'syncing'}
+            className="rounded-full border border-white/15 px-4 py-1.5 text-[13px] font-medium hover:bg-white/10 disabled:opacity-50"
+          >
+            Sync now
+          </button>
+          <button
+            type="button"
+            onClick={() => clearAnxhoraSession()}
+            className="rounded-full border border-white/15 px-4 py-1.5 text-[13px] font-medium hover:bg-white/10"
+          >
+            Sign out
+          </button>
+        </div>
       ) : (
         <button
           type="button"
