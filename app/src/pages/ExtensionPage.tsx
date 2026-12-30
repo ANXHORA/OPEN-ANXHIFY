@@ -109,7 +109,8 @@ function integrationStatus(status: ExtensionStatus, integration: Integration, au
 export default function ExtensionPage() {
   const status = useExtension();
   const update = useExtensionUpdate();
-  const DOWNLOADS = downloadsFor(usePublishedExtension());
+  const published = usePublishedExtension();
+  const DOWNLOADS = downloadsFor(published);
   const auth = useYtAuth();
   const [chosen, setChosen] = useState<Browser | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -182,6 +183,12 @@ export default function ExtensionPage() {
               </ol>
             )}
           </>
+        )}
+        {status.state === 'missing' && published && (
+          <p className={settingsUi.footer}>
+            Already added an older build of the extension? Download v{published.version} and load its folder the same
+            way — the ID is unchanged, so it replaces the old copy and keeps your settings.
+          </p>
         )}
         <p className={settingsUi.footer}>
           The extension does the networking and sign-in work a web page isn’t allowed to do. Addons and most lyric
