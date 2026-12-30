@@ -5,8 +5,5 @@ dist/
 *.tsbuildinfo
 .env.local
 
-# Built extension zips (extension: pnpm package)
-app/public/downloads/
-
 # local logs
 *.log
