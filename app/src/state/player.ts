@@ -4,7 +4,7 @@ import type { Track } from '@/data/music/types';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
-import { extendRadio } from '@/playback/radio/radio';
+import { extendRadio, forgetRadioScope, radioScope } from '@/playback/radio/radio';
 import {
   applyJump,
   asEntry,
@@ -998,7 +998,8 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     if (activeRemote) {
       const { fetchRadio } = await import('@/data/music/api');
       const { candidates } = await fetchRadio(track.videoId).catch(() => ({ candidates: [] }));
-      const extra = extendRadio([track], candidates, RADIO_LENGTH);
+      // One-shot station: its own scope, so a second Start radio is never starved by the first.
+      const extra = extendRadio([track], candidates, RADIO_LENGTH, radioScope(`station:remote:${++radioToken}`));
       const stillRemote = remote();
       if (stillRemote) {
         stillRemote.playTracks([track, ...extra], 0);
@@ -1008,13 +1009,15 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     const source: QueueSource = { title: `${track.title} Radio`, type: 'radio', id: `RDAMVM${track.videoId}` };
     const before = get();
     const myRadioToken = ++radioToken;
+    // This station's own memory: a new Start radio gets a new one, and AutoPlay keeps one per seed.
+    const scope = radioScope(`station:${myRadioToken}`);
     if (!before.radioActive && before.queue.length > 0 && before.index >= 0) {
       radioRestore = { queue: before.queue, index: before.index, canonical };
     }
     const alreadyPlaying = before.queue[before.index]?.track.videoId === track.videoId;
     if (alreadyPlaying) {
-      // The song plays on; the rest of the queue is about to be its station.
-      set({ queue: before.queue.slice(0, before.index + 1), radioActive: true });
+      // The song plays on; the queue after it is replaced only once the station has tracks to replace it with.
+      set({ radioActive: true });
     } else {
       canonical = null;
       set({ queue: [asEntry(track, 'context', source)], radioActive: true });
@@ -1027,8 +1030,17 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       const now = get();
       // Cancelled or moved on while the station loaded: no longer wanted.
       if (myRadioToken !== radioToken || !now.radioActive || now.queue[now.index]?.track.videoId !== track.videoId) return;
-      const extra = extendRadio(now.queue.map((e) => e.track), candidates, RADIO_LENGTH);
-      set({ queue: [...now.queue, ...extra.map((t) => asEntry(t, 'context', source))] });
+      const extra = extendRadio(now.queue.map((e) => e.track), candidates, RADIO_LENGTH, scope);
+      if (!extra.length) {
+        // Nothing new: leave the queue exactly as it was (an empty station must not clear it).
+        if (alreadyPlaying) set({ radioActive: false });
+        radioRestore = null;
+        forgetRadioScope(`station:${myRadioToken}`);
+        trackLog.i(`radio: nothing new from ${track.title}`, track.videoId);
+        return;
+      }
+      const base = alreadyPlaying ? now.queue.slice(0, now.index + 1) : now.queue;
+      set({ queue: [...base, ...extra.map((t) => asEntry(t, 'context', source))] });
       exhaustedSeeds.delete(track.videoId);
       trackLog.i(`radio: ${extra.length} tracks from ${track.title}`, track.videoId);
     } catch (error) {
@@ -1776,7 +1788,8 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
       const { fetchRadio } = await import('@/data/music/api');
       const { candidates } = await fetchRadio(seed.videoId);
       const current = usePlayer.getState();
-      const extra = extendRadio(current.queue.map((e) => e.track), candidates, needed);
+      // One memory per AutoPlay seed: repeated top-ups of this seed never repeat, other seeds are not starved.
+      const extra = extendRadio(current.queue.map((e) => e.track), candidates, needed, radioScope(`autoplay:${seed.videoId}`));
       if (!extra.length) {
         exhaustedSeeds.add(seed.videoId);
         return;

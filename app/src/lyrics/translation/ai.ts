@@ -5,6 +5,11 @@
  * parsing strategies.
  *
  * Ports of OpenRouterService.kt and MistralService.kt.
+ *
+ * Long songs are translated in batches (MAX_BATCH_LINES lines / MAX_BATCH_CHARS
+ * characters per request), so a request's max_tokens (lines × 100) covers its
+ * own batch; and a batch that comes back short is reported (missing), never
+ * silently padded with empty strings.
  */
 
 export type TranslateMode = 'Hinglish' | 'Literal' | 'Transcribed';
@@ -31,6 +36,10 @@ export const AI_PROVIDERS: Record<AiProvider, { baseUrl: string; models: string[
     defaultModel: 'mistral-small-latest',
   },
 };
+
+/** One request carries at most this many lines, or at most this many characters of them. */
+export const MAX_BATCH_LINES = 40;
+export const MAX_BATCH_CHARS = 3000;
 
 /** The system prompt, verbatim from OpenRouterService.kt / MistralService.kt. */
 export function systemPrompt(lineCount: number): string {
@@ -155,14 +164,44 @@ export function endpointFor(cfg: AiTranslationConfig): string {
 }
 
 /**
+ * Splits [lines] into request-sized batches: never more than MAX_BATCH_LINES
+ * lines and never more than MAX_BATCH_CHARS characters (a single line longer
+ * than that still goes alone).
+ */
+export function batchesOf(lines: string[]): string[][] {
+  const batches: string[][] = [];
+  let current: string[] = [];
+  let chars = 0;
+  for (const line of lines) {
+    const cost = line.length + 1;
+    if (current.length > 0 && (current.length >= MAX_BATCH_LINES || chars + cost > MAX_BATCH_CHARS)) {
+      batches.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(line);
+    chars += cost;
+  }
+  if (current.length) batches.push(current);
+  return batches;
+}
+
+export interface ParsedBatch {
+  /** Exactly [lineCount] strings: the returned lines, with missing ones as "". */
+  lines: string[];
+  /** How many of the [lineCount] lines the model actually returned (non-empty). */
+  filled: number;
+}
+
+/**
  * The old services' response parsing, all four strategies in order:
  *  1. the content is a JSON array;
  *  2. the content is a JSON array inside ```json fences;
  *  3. the content holds a JSON array somewhere between its first [ and last ];
  *  4. line-by-line as a last resort, quotes stripped.
- * The result is always exactly [lineCount]: extra lines are dropped, missing ones padded with "".
+ * Extra lines are dropped; missing ones are returned as "" and counted in [filled].
  */
-export function parseTranslatedLines(content: string, lineCount: number): string[] | null {
+export function parseTranslatedBatch(content: string, lineCount: number): ParsedBatch | null {
   let text = content.trim();
   if (!text) return null;
   const asArray = (raw: string): string[] | null => {
@@ -182,9 +221,7 @@ export function parseTranslatedLines(content: string, lineCount: number): string
   if (!lines) {
     const start = text.indexOf('[');
     const end = text.lastIndexOf(']');
-    if (start !== -1 && end > start) {
-      lines = asArray(text.slice(start, end + 1));
-    }
+    if (start !== -1 && end > start) lines = asArray(text.slice(start, end + 1));
   }
   if (!lines) {
     const manual = text
@@ -195,10 +232,16 @@ export function parseTranslatedLines(content: string, lineCount: number): string
     lines = manual.length ? manual : null;
   }
   if (!lines) return null;
-  if (lines.length > lineCount) return lines.slice(0, lineCount);
-  const padded = [...lines];
+  const kept = lines.slice(0, lineCount);
+  const filled = kept.filter((line) => line.trim().length > 0).length;
+  const padded = [...kept];
   while (padded.length < lineCount) padded.push('');
-  return padded;
+  return { lines: padded, filled };
+}
+
+/** The parsed lines only (exactly [lineCount], missing ones as ""). */
+export function parseTranslatedLines(content: string, lineCount: number): string[] | null {
+  return parseTranslatedBatch(content, lineCount)?.lines ?? null;
 }
 
 function stripQuotes(text: string): string {
@@ -212,55 +255,79 @@ function stripQuotes(text: string): string {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const MAX_RETRIES = 3;
 
+export interface TranslationResult {
+  lines: string[];
+  /** Lines the model did not return — replaced with the original text, not shown as translated. */
+  missing: number;
+}
+
 /**
- * Translates [lines] (one string per lyric line, empty lines included) in one
- * request. Retries server errors (5xx) with the old services' 1s, 2s, 3s
- * backoff; other failures throw with the provider's message.
+ * Translates [lines] (one string per non-empty lyric line) in batches.
+ * Each batch retries server errors (5xx) with the old services' 1s, 2s, 3s
+ * backoff; other failures throw with the provider's message. Lines a batch
+ * did not answer for come back as the original text and are counted in
+ * [missing].
  */
-export async function requestTranslation(lines: string[], targetLanguage: string, cfg: AiTranslationConfig): Promise<string[]> {
-  const lineCount = lines.length;
+export async function requestTranslation(lines: string[], targetLanguage: string, cfg: AiTranslationConfig): Promise<TranslationResult> {
   if (!lines.join('').trim()) throw new Error('There are no lyric lines to translate.');
-  const body = JSON.stringify(requestBody(lines, targetLanguage, cfg));
   const headers: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8' };
   if (cfg.apiKey.trim()) headers.Authorization = `Bearer ${cfg.apiKey.trim()}`;
   if (cfg.provider !== 'Mistral') {
-    headers['HTTP-Referer'] = 'https://github.com/CryptoLiveApp/vivimusic';
+    headers['HTTP-Referer'] = 'https://anxhify.anxhora.shop';
     headers['X-Title'] = 'ANXHIFY';
   }
-  let attempt = 0;
-  while (attempt < MAX_RETRIES) {
-    try {
-      const response = await fetch(endpointFor(cfg), { method: 'POST', headers, body });
-      if (!response.ok) {
-        if (response.status >= 500) {
+  const out: string[] = [];
+  let missing = 0;
+
+  for (const batch of batchesOf(lines)) {
+    const lineCount = batch.length;
+    const body = JSON.stringify(requestBody(batch, targetLanguage, cfg));
+    let attempt = 0;
+    let parsed: ParsedBatch | null = null;
+    while (attempt < MAX_RETRIES && !parsed) {
+      try {
+        const response = await fetch(endpointFor(cfg), { method: 'POST', headers, body });
+        if (!response.ok) {
+          if (response.status >= 500) {
+            attempt++;
+            await sleep(1000 * attempt);
+            continue;
+          }
+          const text = await response.text().catch(() => '');
+          let message = `HTTP ${response.status}: ${response.statusText}`;
+          try {
+            const errorBody = JSON.parse(text) as { error?: { message?: string } };
+            if (errorBody?.error?.message) message = errorBody.error.message;
+          } catch {
+            /* keep the status line */
+          }
+          throw new Error(`Translation failed: ${message}`);
+        }
+        const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+        const content = json?.choices?.[0]?.message?.content?.trim();
+        if (!content) {
           attempt++;
-          await sleep(1000 * attempt);
           continue;
         }
-        const text = await response.text().catch(() => '');
-        let message = `HTTP ${response.status}: ${response.statusText}`;
-        try {
-          const parsed = JSON.parse(text) as { error?: { message?: string } };
-          if (parsed?.error?.message) message = parsed.error.message;
-        } catch {
-          /* keep the status line */
-        }
-        throw new Error(`Translation failed: ${message}`);
+        parsed = parseTranslatedBatch(content, lineCount);
+        if (parsed) break;
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('Translation failed:')) throw error;
+        if (attempt === MAX_RETRIES - 1) throw error;
       }
-      const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-      const content = json?.choices?.[0]?.message?.content?.trim();
-      if (!content) {
-        attempt++;
-        continue;
-      }
-      const parsed = parseTranslatedLines(content, lineCount);
-      if (parsed) return parsed;
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith('Translation failed:')) throw error;
-      if (attempt === MAX_RETRIES - 1) throw error;
+      attempt++;
+      await sleep(1000 * attempt);
     }
-    attempt++;
-    await sleep(1000 * attempt);
+    if (!parsed) throw new Error('Translation failed: no answer from the provider');
+    for (let i = 0; i < lineCount; i++) {
+      const value = parsed.lines[i] ?? '';
+      if (value.trim().length === 0) {
+        missing++;
+        out.push(batch[i]!);
+      } else {
+        out.push(value);
+      }
+    }
   }
-  throw new Error('Translation failed: no answer from the provider');
+  return { lines: out, missing };
 }

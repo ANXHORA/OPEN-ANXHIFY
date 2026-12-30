@@ -463,31 +463,49 @@ function rawPanelSong(renderer: Raw): RadioCandidate | null {
  */
 export async function fetchRadio(videoId: string): Promise<Radio> {
   const yt = await getMusicClient();
-  const response = await yt.actions.execute('/next', {
-    videoId,
-    playlistId: `RDAMVM${videoId}`,
-    isAudioOnly: true,
-    client: 'YTMUSIC',
-    parse: false,
-  } as never);
-  let seedIsVideo = false;
-  const candidates: RadioCandidate[] = [];
-  const seen = new Set<string>();
-  for (const row of watchPanelRows((response as { data?: unknown }).data)) {
-    const cuts = rawPanelCuts(row)
-      .map(rawPanelSong)
-      .filter((c): c is RadioCandidate => c !== null);
-    if (!cuts.length) continue;
-    const seed = cuts.find((cut) => cut.track.videoId === videoId);
-    if (seed) seedIsVideo = seed.isVideo;
-    // The catalogue cut: a song, not a video or a podcast episode.
-    const song = cuts.find((cut) => !cut.isVideo && !cut.isPodcast);
-    if (!song || seen.has(song.track.videoId)) continue;
-    seen.add(song.track.videoId);
-    candidates.push(song);
+  let lastFailure = 'no answer';
+  // youtubei.js reports a refused or failed request in the body (success:false / a non-2xx
+  // status_code) instead of throwing. An error must never look like an empty station: that
+  // would let AutoPlay mark the seed exhausted and go silent. Retry, then throw.
+  for (let attempt = 0; attempt < RADIO_FETCH_ATTEMPTS; attempt++) {
+    const response = (await yt.actions.execute('/next', {
+      videoId,
+      playlistId: `RDAMVM${videoId}`,
+      isAudioOnly: true,
+      client: 'YTMUSIC',
+      parse: false,
+    } as never)) as { success?: boolean; status_code?: number; data?: unknown } | null | undefined;
+    const status = typeof response?.status_code === 'number' ? response.status_code : 200;
+    const ok = response?.success !== false && status >= 200 && status < 300 && response?.data != null;
+    if (!ok) {
+      lastFailure = `status ${status}${response?.success === false ? ', success:false' : ''}`;
+      await new Promise((resolve) => setTimeout(resolve, RADIO_FETCH_BACKOFF_MS * (attempt + 1)));
+      continue;
+    }
+    let seedIsVideo = false;
+    const candidates: RadioCandidate[] = [];
+    const seen = new Set<string>();
+    for (const row of watchPanelRows(response.data)) {
+      const cuts = rawPanelCuts(row)
+        .map(rawPanelSong)
+        .filter((c): c is RadioCandidate => c !== null);
+      if (!cuts.length) continue;
+      const seed = cuts.find((cut) => cut.track.videoId === videoId);
+      if (seed) seedIsVideo = seed.isVideo;
+      // The catalogue cut: a song, not a video or a podcast episode.
+      const song = cuts.find((cut) => !cut.isVideo && !cut.isPodcast);
+      if (!song || seen.has(song.track.videoId)) continue;
+      seen.add(song.track.videoId);
+      candidates.push(song);
+    }
+    return { candidates, seedIsVideo };
   }
-  return { candidates, seedIsVideo };
+  throw new Error(`The radio request failed (${lastFailure})`);
 }
+
+/** How many times one radio request is tried, and the first retry's backoff (it grows per attempt). */
+const RADIO_FETCH_ATTEMPTS = 3;
+const RADIO_FETCH_BACKOFF_MS = 400;
 
 /**
  * A watch-queue row's cuts. A wrapper pairs the two cuts of one track (song

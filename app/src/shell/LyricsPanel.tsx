@@ -19,6 +19,7 @@ import {
 import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
 import { useLyrics, useLyricsUi } from '@/lyrics/useLyrics';
 import { translateLyrics } from '@/lyrics/translation';
+import { pruneTranslationCache, translationCacheKey } from '@/lyrics/translation/cache';
 import { useTranslationSettings } from '@/lyrics/translation/settings';
 import { toast } from '@/state/toast';
 import { useIsDarkTheme } from '@/lib/usePageTint';
@@ -782,22 +783,41 @@ export function LyricsPanel({
   const [translated, setTranslated] = useState<Record<string, { ttml: string; label: string }>>({});
   const [showingTranslation, setShowingTranslation] = useState(false);
   const [translating, setTranslating] = useState(false);
+  // Which song the shown translation belongs to, and a token so a late answer for another song is dropped.
+  const [translationFor, setTranslationFor] = useState<string | null>(null);
+  const translationRequest = useRef(0);
   const liveTtml = displayResult?.ttml ?? '';
-  const translationCacheKey = `${displayVideoId}|${translationProvider}|${translationModel}|${translationMode}|${translationLanguage}|${liveTtml.length}`;
+  // The key names everything the answer depends on: the song, provider, model, mode, language,
+  // endpoint, whether an API key is set, and a hash of the lyrics themselves (not their length).
+  const translationKey = translationCacheKey({
+    videoId: displayVideoId,
+    provider: translationProvider,
+    baseUrl: translationBaseUrl,
+    model: translationModel,
+    mode: translationMode,
+    language: translationLanguage,
+    apiKey: translationApiKey,
+    ttml: liveTtml,
+  });
   useEffect(() => {
+    // Settings or song changed: whatever is in flight is no longer what is on screen.
+    translationRequest.current++;
     setShowingTranslation(false);
-  }, [displayVideoId, translationProvider, translationModel, translationMode, translationLanguage]);
+    setTranslating(false);
+  }, [displayVideoId, translationProvider, translationApiKey, translationBaseUrl, translationModel, translationMode, translationLanguage]);
   const toggleTranslation = async () => {
     if (translating || !liveTtml) return;
     if (showingTranslation) {
       setShowingTranslation(false);
       return;
     }
-    const ready = translated[translationCacheKey];
+    const ready = translated[translationKey];
     if (ready) {
+      setTranslationFor(displayVideoId);
       setShowingTranslation(true);
       return;
     }
+    const token = ++translationRequest.current;
     setTranslating(true);
     try {
       const outcome = await translateLyrics(parseTtml(liveTtml), {
@@ -808,16 +828,20 @@ export function LyricsPanel({
         mode: translationMode,
         language: translationLanguage,
       });
-      setTranslated((prev) => ({ ...prev, [translationCacheKey]: { ttml: outcome.ttml, label: outcome.label } }));
+      // The song or a setting changed while the provider answered: that answer is not for this view.
+      if (token !== translationRequest.current) return;
+      setTranslated((prev) => pruneTranslationCache({ ...prev, [translationKey]: { ttml: outcome.ttml, label: outcome.label } }));
+      setTranslationFor(displayVideoId);
       setShowingTranslation(true);
       toast(outcome.label);
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Couldn’t translate these lyrics');
+      if (token !== translationRequest.current) return;
+      toast(error instanceof Error ? error.message : 'Couldn\u2019t translate these lyrics');
     } finally {
-      setTranslating(false);
+      if (token === translationRequest.current) setTranslating(false);
     }
   };
-  const translatedNow = showingTranslation ? translated[translationCacheKey] : undefined;
+  const translatedNow = showingTranslation && translationFor === displayVideoId ? translated[translationKey] : undefined;
   // Karaoke is offered, and cuts, only where the playing song's lyrics are timed word by
   // word: not the previous song's, held on screen while this one loads.
   const singable = useMemo(

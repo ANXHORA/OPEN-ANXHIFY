@@ -55,7 +55,12 @@ export function jamEventType(raw: unknown): JamEventType | null {
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : 0);
+const num = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v)
+    ? v
+    : typeof v === 'string' && v.trim() && Number.isFinite(Number(v))
+      ? Number(v)
+      : 0;
 const bool = (v: unknown): boolean => v === true || v === 'true';
 
 /** Parses a broadcast payload; null when `event_id` is absent (it could not be de-duplicated). */
@@ -99,22 +104,38 @@ export function isValidRoomCode(code: string | null | undefined): boolean {
   return normalizeRoomCode(code) !== null;
 }
 
+/**
+ * Stricter check for a *bare* path segment (https://anxhify.anxhora.shop/ABC123):
+ * the server's codes carry at least one digit, so an ordinary unknown word
+ * like /artist or /spotfy is a 404, not a Jam invite.
+ */
+export function looksLikeInviteCode(raw: string | null | undefined): boolean {
+  const code = normalizeRoomCode(raw);
+  return code !== null && /\d/.test(code);
+}
+
 /** The invite link the Android app shares: https://anxhify.anxhora.shop/<CODE>. */
 export function jamInviteLink(code: string): string {
   return `${JAM_INVITE_BASE}/${code.toUpperCase()}`;
 }
 
-/** Pulls a room code out of a pasted invite link or a bare code. */
+/**
+ * Pulls a room code out of anything a person might paste: a bare code, a full
+ * invite URL, or a scheme-less paste ("anxhify.anxhora.shop/ABC123",
+ * "anxhify.anxhora.shop/jam/ABC123"). The one parser the Join button and
+ * joinRoom both use — so what the button accepts is what joining accepts.
+ */
 export function roomCodeFromInput(raw: string): string | null {
   const text = raw.trim();
   if (!text) return null;
   const bare = normalizeRoomCode(text);
   if (bare) return bare;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
   try {
-    const url = new URL(text);
+    const url = new URL(withScheme);
     const parts = url.pathname.split('/').filter(Boolean);
     const last = parts.at(-1);
-    return last ? normalizeRoomCode(last) : null;
+    return last ? normalizeRoomCode(decodeURIComponent(last)) : null;
   } catch {
     return null;
   }
@@ -151,6 +172,17 @@ export function targetPositionMs(snapshot: PlaybackSnapshot, nowLocalMs: number,
 
 export function needsResync(localPositionMs: number, targetMs: number): boolean {
   return Math.abs(localPositionMs - targetMs) > DRIFT_TOLERANCE_MS;
+}
+
+/**
+ * Clamps a sender's timestamp to what this client's server-clock estimate
+ * allows: a peer whose clock runs fast cannot push the watermark into the
+ * future and so swallow every later event.
+ */
+export function clampServerTimestamp(serverTsMs: number, nowLocalMs: number, offsetMs: number, toleranceMs = FUTURE_TOLERANCE_MS): number {
+  if (!Number.isFinite(serverTsMs) || serverTsMs <= 0) return nowLocalMs + offsetMs;
+  const latestAllowed = nowLocalMs + offsetMs + toleranceMs;
+  return Math.min(serverTsMs, latestAllowed);
 }
 
 /** Whether an inbound playback event should be applied (not a redelivery, not strictly older). */
@@ -194,4 +226,9 @@ export function roomOf(raw: unknown): JamRoom | null {
     maxParticipants: row.max_participants == null ? null : Math.trunc(num(row.max_participants)),
     status: str(row.status),
   };
+}
+
+/** Whether a room status means the room is over. */
+export function isRoomOver(status: string | null | undefined): boolean {
+  return typeof status === 'string' && /ended|expired|closed/i.test(status);
 }

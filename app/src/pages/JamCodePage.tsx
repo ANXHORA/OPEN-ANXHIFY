@@ -1,14 +1,14 @@
 import { Navigate, useParams } from 'react-router';
-import { normalizeRoomCode } from '@/jam/protocol';
+import { looksLikeInviteCode } from '@/jam/protocol';
 import NotFoundPage from './NotFoundPage';
 
 /**
  * A bare Jam room code as the path — https://anxhify.anxhora.shop/ABC123.
- * Anything that is not a 6–8 character code is not a page.
+ * Server codes carry a digit, so an ordinary unknown word (/artist, /spotfy)
+ * is a 404 rather than a Jam invite; explicit /jam/<CODE> links are unchanged.
  */
 export default function JamCodePage() {
   const { code } = useParams();
-  const normalized = normalizeRoomCode(code ?? '');
-  if (!normalized) return <NotFoundPage />;
-  return <Navigate to={`/jam/${normalized}`} replace />;
+  if (!looksLikeInviteCode(code ?? '')) return <NotFoundPage />;
+  return <Navigate to={`/jam/${(code ?? '').trim().toUpperCase()}`} replace />;
 }

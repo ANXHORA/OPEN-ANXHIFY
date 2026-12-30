@@ -1,13 +1,14 @@
 import { Check, Copy, Crown, LogOut, Pause, Play, Send, Share2, Square, UserMinus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { AnxhoraIdCard, useAnxhoraSession } from '@/components/AnxhoraIdCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { JAM_CONTROL_EVERYONE, JAM_CONTROL_OWNER, type JamControlMode } from '@/jam/config';
 import { jamInviteLink, normalizeRoomCode, roomCodeFromInput } from '@/jam/protocol';
-import { jamCanControl, useJam } from '@/jam/session';
+import { jamCanControl, jamLivePositionMs, useJam } from '@/jam/session';
 import { copyText } from '@/state/toast';
+import { usePlayer } from '@/state/player';
 import { Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
 
@@ -23,6 +24,12 @@ const CONTROL_OPTIONS: { value: JamControlMode; label: string }[] = [
 ];
 
 /**
+ * Invite links are auto-joined once per page lifetime. Leaving, ending or a
+ * failed join must not loop back into the same invite.
+ */
+const attemptedInvites = new Set<string>();
+
+/**
  * ANXHIFY Jam in the web player: create a room or join one by code / invite
  * link (https://anxhify.anxhora.shop/<CODE>, /jam/<CODE>, or the bare code as
  * a path). Rooms live on the same Supabase data project as the Android app;
@@ -30,16 +37,20 @@ const CONTROL_OPTIONS: { value: JamControlMode; label: string }[] = [
  */
 export default function JamPage() {
   const params = useParams();
+  const navigate = useNavigate();
   const inviteCode = normalizeRoomCode(params.code ?? '');
   const roomCode = useJam((s) => s.roomCode);
-  const error = useJam((s) => s.error);
+
+  // The room's own URL while in it (/jam/<CODE>), so Leave / End just go to /jam.
+  useEffect(() => {
+    if (roomCode && inviteCode !== roomCode) navigate(`/jam/${roomCode}`, { replace: true });
+  }, [roomCode, inviteCode, navigate]);
 
   return (
     <div className={settingsUi.centered}>
       <PageHeader title="Jam" back fallback="/settings" />
       <div className={settingsUi.body}>
         {roomCode ? <InRoom /> : <StartOrJoin inviteCode={inviteCode} />}
-        {error && <p className={errorText}>{error}</p>}
       </div>
     </div>
   );
@@ -57,23 +68,33 @@ function SignInFirst() {
 }
 
 function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
+  const navigate = useNavigate();
   const session = useAnxhoraSession();
   const signedIn = Boolean(session);
   const busy = useJam((s) => s.busy);
+  const error = useJam((s) => s.error);
   const joinRoom = useJam((s) => s.joinRoom);
   const createRoom = useJam((s) => s.createRoom);
   const clearError = useJam((s) => s.clearError);
   const [title, setTitle] = useState('Listening Room');
   const [mode, setMode] = useState<JamControlMode>(JAM_CONTROL_EVERYONE);
   const [code, setCode] = useState('');
-  const attempted = useRef<string | null>(null);
+  const joined = useRef(false);
 
-  // Opened from an invite link (/jam/ABC123, /ABC123 or the site root with a code): join once signed in.
+  // Opened from an invite link (/jam/ABC123, /ABC123 or the site root with a code): join once.
   useEffect(() => {
-    if (!inviteCode || !signedIn || attempted.current === inviteCode) return;
-    attempted.current = inviteCode;
+    if (!inviteCode || !signedIn) return;
+    if (attemptedInvites.has(inviteCode)) {
+      // Already tried in this page lifetime and not in a room (left, ended, or refused): back to Jam.
+      if (!busy && !error) navigate('/jam', { replace: true });
+      return;
+    }
+    if (joined.current) return;
+    joined.current = true;
+    attemptedInvites.add(inviteCode);
+    clearError();
     void joinRoom(inviteCode);
-  }, [inviteCode, signedIn, joinRoom]);
+  }, [inviteCode, signedIn, busy, error, navigate, joinRoom, clearError]);
 
   if (inviteCode && !signedIn) {
     return (
@@ -87,15 +108,48 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
     );
   }
 
-  if (inviteCode && signedIn) {
+  if (inviteCode) {
     return (
-      <div className={invite}>
-        <p className={inviteCodeClass}>{inviteCode}</p>
-        <p className={settingsUi.footer}>{busy ? 'Joining the room…' : 'Opening the room…'}</p>
-      </div>
+      <>
+        <div className={invite}>
+          <p className={inviteCodeClass}>{inviteCode}</p>
+          {error ? (
+            <>
+              <p className={settingsUi.footer}>Couldn’t join this room.</p>
+              <span className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  className={settingsUi.primaryButton}
+                  disabled={busy}
+                  onClick={() => {
+                    clearError();
+                    void joinRoom(inviteCode);
+                  }}
+                >
+                  {busy ? 'Joining…' : 'Try Again'}
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-pill bg-quaternary px-3.5 py-1.5 type-callout-emphasized"
+                  onClick={() => {
+                    clearError();
+                    navigate('/jam', { replace: true });
+                  }}
+                >
+                  Go to Jam
+                </button>
+              </span>
+            </>
+          ) : (
+            <p className={settingsUi.footer}>{busy ? 'Joining the room…' : 'Opening the room…'}</p>
+          )}
+        </div>
+        {error && <p className={errorText}>{error}</p>}
+      </>
     );
   }
 
+  const parsedCode = roomCodeFromInput(code);
   return (
     <>
       <p className={lede}>
@@ -103,6 +157,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
         same song.
       </p>
       {!signedIn && <SignInFirst />}
+      {error && <p className={errorText}>{error}</p>}
 
       <h2 className={settingsUi.sectionHeader}>Start a Room</h2>
       <section className={settingsUi.group}>
@@ -151,10 +206,9 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
           className={settingsUi.controlRow}
           onSubmit={(e) => {
             e.preventDefault();
-            const cleaned = roomCodeFromInput(code);
-            if (!cleaned) return;
+            if (!parsedCode) return;
             clearError();
-            void joinRoom(cleaned);
+            void joinRoom(code);
           }}
         >
           <span>Join with a code or link</span>
@@ -168,7 +222,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
               spellCheck={false}
               onChange={(e) => setCode(e.currentTarget.value)}
             />
-            <button className={settingsUi.primaryButton} type="submit" disabled={!signedIn || busy || !roomCodeFromInput(code)}>
+            <button className={settingsUi.primaryButton} type="submit" disabled={!signedIn || busy || !parsedCode}>
               {busy ? 'Joining…' : 'Join'}
             </button>
           </span>
@@ -179,8 +233,47 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
   );
 }
 
+/**
+ * Keeps this browser's player on the room's song: when the room plays, pauses
+ * or moves to the room's track (already in this queue), the local player
+ * follows. The room carries only a song id, so a track this browser has never
+ * seen cannot be started here — the listener can add it from the queue.
+ */
+function useJamPlayerSync(songId: string | null, isPlaying: boolean, connected: boolean) {
+  useEffect(() => {
+    if (!connected || !songId) return;
+    const player = usePlayer.getState();
+    const current = player.queue[player.index]?.track;
+    if (current?.videoId !== songId) {
+      const at = player.queue.findIndex((e) => e.track.videoId === songId);
+      if (at >= 0) player.jumpTo(at);
+      return;
+    }
+    const status = usePlayer.getState().status;
+    if (isPlaying && status !== 'playing' && status !== 'buffering' && status !== 'loading') {
+      usePlayer.getState().togglePlay();
+    } else if (!isPlaying && (status === 'playing' || status === 'buffering')) {
+      usePlayer.getState().togglePlay();
+    }
+  }, [connected, songId, isPlaying]);
+
+  // After a (re)start, line the local player up with the room's position.
+  useEffect(() => {
+    if (!connected || !songId || !isPlaying) return;
+    const timer = setTimeout(() => {
+      const s = useJam.getState();
+      const player = usePlayer.getState();
+      if (!s.isPlaying || player.queue[player.index]?.track.videoId !== s.songId) return;
+      const liveSec = jamLivePositionMs(s) / 1000;
+      if (liveSec > 3) player.seek(liveSec);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [connected, songId, isPlaying]);
+}
+
 function InRoom() {
   const room = useJam();
+  const navigate = useNavigate();
   const session = useAnxhoraSession();
   const isHost = Boolean(room.viewerId && room.hostId === room.viewerId);
   const canControl = jamCanControl(room);
@@ -191,6 +284,8 @@ function InRoom() {
   const [draft, setDraft] = useState('');
   const chatEnd = useRef<HTMLDivElement>(null);
 
+  useJamPlayerSync(room.songId, room.isPlaying, room.connected);
+
   useEffect(() => {
     if (!copied) return;
     const t = setTimeout(() => setCopied(false), 1500);
@@ -200,6 +295,16 @@ function InRoom() {
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'nearest' });
   }, [room.chat.length]);
+
+  const leaveRoom = async () => {
+    await room.leave();
+    navigate('/jam', { replace: true });
+  };
+
+  const endRoom = async () => {
+    await room.endRoom();
+    navigate('/jam', { replace: true });
+  };
 
   const share = () => {
     if (!link) return;
@@ -246,7 +351,11 @@ function InRoom() {
         </span>
       </h2>
       <section className={settingsUi.group}>
-        {people.length === 0 && <div className={settingsUi.row}><span className={settingsUi.rowDetail}>Waiting for listeners…</span></div>}
+        {people.length === 0 && (
+          <div className={settingsUi.row}>
+            <span className={settingsUi.rowDetail}>Waiting for listeners…</span>
+          </div>
+        )}
         {people.map((m) => (
           <div key={m.userId} className={settingsUi.integrationPlain}>
             <span className={settingsUi.integrationName}>
@@ -341,11 +450,7 @@ function InRoom() {
       </section>
 
       <div className="mx-4 mt-6 flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 type-body-emphasized text-red"
-          onClick={() => void room.leave()}
-        >
+        <button type="button" className="inline-flex items-center gap-1.5 type-body-emphasized text-red" onClick={() => void leaveRoom()}>
           <LogOut size={15} />
           Leave Jam
         </button>
@@ -353,7 +458,7 @@ function InRoom() {
           <button
             type="button"
             className="inline-flex items-center gap-1.5 type-body-emphasized text-secondary hover:text-red"
-            onClick={() => void room.endRoom()}
+            onClick={() => void endRoom()}
           >
             <Square size={14} />
             End Room for Everyone

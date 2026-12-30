@@ -12,7 +12,8 @@ import { toHinglish } from './transliterate';
  *
  * Without a key — or when the provider fails — the old app's local path
  * stands in: Devanagari and Gurmukhi read back in Latin letters (Hinglish).
- * The outcome says which of the two it was, so the UI can name it.
+ * The outcome says which of the two it was, so the UI can name it; lines the
+ * provider left unanswered keep their original text and are counted.
  *
  * Word timing survives: the translated line keeps the original line's words'
  * start/end times, one span per word when the counts match (as LyricsEntry's
@@ -27,6 +28,8 @@ export interface TranslationOutcome {
   /** What the UI says this is: the provider, or the offline transliteration. */
   label: string;
   language: string;
+  /** Lines the provider did not translate (kept in the original language). 0 when complete. */
+  missing: number;
 }
 
 type Slot = { lineIndex: number; background: boolean; text: string };
@@ -84,7 +87,6 @@ function rebuild(lines: LyricLine[], slots: Slot[], texts: string[]): LyricLine[
       text,
       words: entry.lead !== undefined ? retime(line, text) : line.words,
       background,
-      // A line-synced line keeps its own end; the words already carry their spans.
     };
   });
 }
@@ -103,6 +105,7 @@ export async function translateLyrics(lines: LyricLine[], cfg: TranslateConfig):
     source: 'transliteration',
     label,
     language,
+    missing: 0,
   });
 
   if (!slots.length) throw new Error('There are no lyric lines to translate.');
@@ -112,16 +115,18 @@ export async function translateLyrics(lines: LyricLine[], cfg: TranslateConfig):
   }
 
   try {
-    const texts = await requestTranslation(
+    const result = await requestTranslation(
       slots.map((s) => s.text),
       languageName(language),
       cfg,
     );
+    const note = result.missing > 0 ? ` · ${result.missing} ${result.missing === 1 ? 'line' : 'lines'} kept in the original` : '';
     return {
-      ttml: writeTtml(rebuild(lines, slots, texts), language),
+      ttml: writeTtml(rebuild(lines, slots, result.lines), language),
       source: 'ai',
-      label: `Translated with ${cfg.provider}`,
+      label: `Translated with ${cfg.provider}${note}`,
       language,
+      missing: result.missing,
     };
   } catch (error) {
     // The provider refused, or the network did: the old local path still gives Hinglish.

@@ -12,19 +12,25 @@ import {
 /**
  * The radio / AutoPlay recommendation filters — the Android fork's engine
  * rules (HomeRecommendationEngine's `isVideo || isPodcast` gate, the 11-char
- * YouTube id, title + artist required) plus the web's own "already
- * recommended this session" memory.
+ * YouTube id, title + artist required) plus the web player's "already
+ * recommended" memory.
  *
  * Port of the parts of Autoplay.kt / QueueBuilder.kt the web player needs:
  *  - only real catalogue songs: no music videos (isVideo), no podcast
  *    episodes (isPodcast), only 11-character YouTube ids that carry both a
  *    title and an artist;
- *  - never the same recording twice: by video id, by normalised title+artist
- *    and by QueueBuilder.isSameRecording (the audio and video cuts of one
- *    track bill differently);
- *  - never anything already played, queued, or recommended earlier in this
- *    session (a Set that lives for the page's lifetime);
+ *  - never the same recording twice: by video id, by normalised
+ *    title+artists (only when the whole credit is the same) and by
+ *    QueueBuilder.isSameRecording (the audio and video cuts of one track bill
+ *    differently);
+ *  - never anything already played, queued, or recommended earlier in the
+ *    same station / AutoPlay seed;
  *  - the per-artist caps, so a station does not become one artist's catalogue.
+ *
+ * The memory is deliberately NOT global: one Set per station (a Start radio
+ * call) or per AutoPlay seed, in a small LRU, and each Set is bounded. A second
+ * Start radio for the same song is a new station and gets a fresh Set, so it
+ * is never starved by (or starved of) the first one's suggestions.
  */
 
 /** A YouTube video id is exactly 11 characters of [A-Za-z0-9_-]. */
@@ -35,35 +41,71 @@ export interface RadioCandidate extends Candidate {
   isPodcast?: boolean;
 }
 
-/**
- * Every id and `title|artist` key recommended this session — the page's own
- * memory, so a station topped up twice (or a second radio started later)
- * never repeats a suggestion.
- */
-const recommended = new Set<string>();
+/** How many station/seed scopes are kept, and how many keys one scope may hold. */
+export const MAX_RADIO_SCOPES = 16;
+export const MAX_KEYS_PER_SCOPE = 400;
 
-/** `normalisedTitle|leadArtist` — the recording's identity besides its video id. */
+const scopes = new Map<string, Set<string>>();
+
+/**
+ * The memory of one station (`station:<token>`) or AutoPlay seed
+ * (`autoplay:<videoId>`). LRU over scopes; each Set bounded by
+ * MAX_KEYS_PER_SCOPE (oldest keys fall out first).
+ */
+export function radioScope(id: string): Set<string> {
+  const existing = scopes.get(id);
+  if (existing) {
+    // Refresh its place in the LRU.
+    scopes.delete(id);
+    scopes.set(id, existing);
+    return existing;
+  }
+  while (scopes.size >= MAX_RADIO_SCOPES) {
+    const oldest = scopes.keys().next().value;
+    if (oldest === undefined) break;
+    scopes.delete(oldest);
+  }
+  const scope = new Set<string>();
+  scopes.set(id, scope);
+  return scope;
+}
+
+/** Drops a scope (a station that was stopped). */
+export function forgetRadioScope(id: string): void {
+  scopes.delete(id);
+}
+
+/** Drops every scope (tests, sign-out). */
+export function resetRadioScopes(): void {
+  scopes.clear();
+}
+
+/**
+ * `normalisedTitle|artist1,artist2,…` — the recording's identity besides its
+ * video id. The whole credit set, sorted, so two different collaborations that
+ * merely share a lead artist are not treated as one track.
+ */
 export function recordingKey(track: Track): string {
   const title = normalisedTitle(track.title);
-  const lead = [...artistSet(artistLine(track))].sort()[0] ?? '';
-  return `${title}|${lead}`;
+  const artists = [...artistSet(artistLine(track))].sort().join(',');
+  return `${title}|${artists}`;
 }
 
-export function isRecommendedThisSession(track: Track): boolean {
-  return recommended.has(track.videoId) || recommended.has(recordingKey(track));
-}
-
-/** Records [tracks] as recommended (and therefore as "already queued" for any later top-up). */
-export function rememberRecommended(tracks: readonly Track[]): void {
-  for (const track of tracks) {
-    recommended.add(track.videoId);
-    recommended.add(recordingKey(track));
+function remember(scope: Set<string>, track: Track): void {
+  for (const key of [track.videoId, recordingKey(track)]) {
+    if (scope.has(key)) continue;
+    scope.add(key);
+    while (scope.size > MAX_KEYS_PER_SCOPE) {
+      const oldest = scope.values().next().value;
+      if (oldest === undefined) break;
+      scope.delete(oldest);
+    }
   }
 }
 
-/** Forgets everything recommended so far (a fresh session; nothing in the app calls this mid-session). */
-export function resetRadioSession(): void {
-  recommended.clear();
+/** Whether [track] was already recommended in [scope]. */
+export function isRecommended(scope: ReadonlySet<string>, track: Track): boolean {
+  return scope.has(track.videoId) || scope.has(recordingKey(track));
 }
 
 /** The Android engine's song gate: a catalogue song with an id, a title and an artist. */
@@ -76,13 +118,14 @@ export function isRadioSong(candidate: RadioCandidate): boolean {
 
 /**
  * The candidates worth appending after [existing]: only songs, nothing already
- * in the queue or recommended this session, nothing repeated, at most [limit].
+ * in the queue or recommended in [scope], nothing repeated, at most [limit].
+ * What is returned is then remembered in [scope].
  */
 export function extendRadio(
   existing: readonly Track[],
   candidates: readonly RadioCandidate[],
   limit: number,
-  seen: ReadonlySet<string> = recommended,
+  scope: Set<string> = new Set<string>(),
 ): Track[] {
   if (limit <= 0) return [];
   const taken = [...existing];
@@ -95,11 +138,11 @@ export function extendRadio(
     if (out.length >= limit) break;
     if (!isRadioSong(candidate)) continue;
     const track = candidate.track;
-    if (seen.has(track.videoId) || seen.has(recordingKey(track))) continue;
+    if (isRecommended(scope, track)) continue;
     if (taken.some((other) => isSameRecording(other, track))) continue;
 
     const artists = [...artistSet(artistLine(track))];
-    const key = artists.sort()[0];
+    const key = [...artists].sort()[0];
     if (key !== undefined) {
       const cap = artists.some((a) => seedArtists.has(a)) ? SEED_ARTIST_LIMIT : PER_ARTIST_LIMIT;
       const played = perArtist.get(key) ?? 0;
@@ -110,6 +153,6 @@ export function extendRadio(
     taken.push(track);
     out.push(track);
   }
-  rememberRecommended(out);
+  for (const track of out) remember(scope, track);
   return out;
 }
