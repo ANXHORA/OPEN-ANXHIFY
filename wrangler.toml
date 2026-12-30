@@ -1,0 +1,7 @@
+name = "open-anxhify"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "app/dist"
+
+# Cloudflare Pages project for open.anxhify.anxhora.shop
+#   corepack pnpm --filter @anxhify/app build
+#   wrangler pages deploy app/dist --project-name open-anxhify
