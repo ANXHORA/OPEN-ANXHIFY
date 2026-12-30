@@ -10,7 +10,7 @@
 
 <p>
   <a href="https://open.anxhify.anxhora.shop"><img src="https://img.shields.io/badge/LISTEN-open.anxhify.anxhora.shop-C6FF4D?style=for-the-badge&labelColor=0d1117" alt="Listen"></a>
-  <a href="https://web.anxhify.anxhora.shop"><img src="https://img.shields.io/badge/DOWNLOAD-web.anxhify.anxhora.shop-0d1117?style=for-the-badge" alt="Download"></a>
+  <a href="https://anxhify.anxhora.shop"><img src="https://img.shields.io/badge/DOWNLOAD-anxhify.anxhora.shop-0d1117?style=for-the-badge" alt="Download"></a>
   <a href="https://github.com/ANXHORA/anxhify-releases/releases"><img src="https://img.shields.io/badge/RELEASES-anxhify--releases-0d1117?style=for-the-badge&logo=github" alt="Releases"></a>
 </p>
 
@@ -30,7 +30,7 @@
 | | Go to | What happens |
 |---|---|---|
 | **Listen** | **[open.anxhify.anxhora.shop](https://open.anxhify.anxhora.shop)** | OPEN ANXHIFY — the web player, in any browser, PC or phone |
-| **Download** | **[web.anxhify.anxhora.shop](https://web.anxhify.anxhora.shop)** | The download site — Android, Android TV, PC |
+| **Download** | **[anxhify.anxhora.shop](https://anxhify.anxhora.shop)** | The download site — Android, Android TV, PC |
 | **Play in the app** | **anxhify.anxhora.shop** (share links) | Installed → the app opens on the song · not installed → the browser |
 
 > Share links are always `https://anxhify.anxhora.shop/song/<videoId>` — never a YouTube Music link.

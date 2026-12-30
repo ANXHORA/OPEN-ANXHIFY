@@ -4,7 +4,7 @@ old = "export const PRODUCTION_ORIGIN = 'https://anxhify.anxhora.shop';"
 new = ("export const PRODUCTION_ORIGIN = 'https://anxhify.anxhora.shop';\n"
        "\n"
        "/** The web player is served under /web on this host. */\n"
-       "const WEB_PLAYER_ORIGIN = 'https://web.anxhify.anxhora.shop';")
+       "const WEB_PLAYER_ORIGIN = 'https://anxhify.anxhora.shop';")
 assert s.count(old) == 1
 s = s.replace(old, new)
 old2 = "  [PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.ANXHIFY_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')"

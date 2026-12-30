@@ -1,9 +1,6 @@
 /** The web player's production origin. */
 export const PRODUCTION_ORIGIN = 'https://anxhify.anxhora.shop';
 
-/** The web player is served under /web on this host. */
-const WEB_PLAYER_ORIGIN = 'https://web.anxhify.anxhora.shop';
-
 /** OPEN ANXHIFY - the web player's own host (Vercel project, root base). */
 const OPEN_PLAYER_ORIGIN = 'https://open.anxhify.anxhora.shop';
 
@@ -25,7 +22,7 @@ const DEV_ORIGIN = 'http://localhost:5173';
  */
 export const SITE_ORIGINS: string[] = (
   process.env.ANXHIFY_SITE_ORIGINS ??
-  [OPEN_PLAYER_ORIGIN, PRODUCTION_ORIGIN, WEB_PLAYER_ORIGIN, PAGES_ORIGIN, ...(process.env.ANXHIFY_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
+  [OPEN_PLAYER_ORIGIN, PRODUCTION_ORIGIN, PAGES_ORIGIN, ...(process.env.ANXHIFY_STORE_BUILD === '1' ? [] : [DEV_ORIGIN])].join(',')
 )
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
