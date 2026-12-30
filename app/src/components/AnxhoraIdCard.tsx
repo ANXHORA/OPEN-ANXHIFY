@@ -9,7 +9,7 @@ import {
 import { ANXHORA_SUPABASE_ANON_KEY, ANXHORA_SUPABASE_URL } from '@/anxhora/config';
 import { syncAnxhora } from '@/anxhora/sync';
 
-function useAnxhoraSession() {
+export function useAnxhoraSession() {
   return useSyncExternalStore(subscribeAnxhora, getAnxhoraSession, () => null);
 }
 

@@ -1,5 +1,6 @@
 {
   "name": "@anxhify/app",
+  "version": "3.3.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +12,7 @@
   },
   "dependencies": {
     "@anxhify/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.104.3",
     "@tanstack/react-virtual": "^3.14.19",
     "@uimaxbai/am-lyrics": "^1.8.2",

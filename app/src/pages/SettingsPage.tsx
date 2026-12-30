@@ -1,11 +1,14 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Download, Laptop, Monitor, Palette, PlayCircle, Puzzle, Search, User, Users, Video, X } from 'lucide-react';
+import { ChevronRight, Download, Info, Laptop, Languages, Monitor, Palette, PlayCircle, Puzzle, Radio, Search, User, Users, Video, X } from 'lucide-react';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
-import { config } from '@/config';
+import { APP_VERSION, config } from '@/config';
 import { desktop } from '@/desktop';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { useParty } from '@/party/useParty';
+import { useJam } from '@/jam/session';
+import { languageName } from '@/lyrics/translation/languages';
+import { useTranslationSettings } from '@/lyrics/translation/settings';
 import { useConnect } from '@/connect/session';
 import { useSoftwareUpdate } from '@/shell/softwareUpdate';
 import { VersionNotesDialog } from '@/shell/VersionNotesDialog';
@@ -47,6 +50,21 @@ function AddonsLinkRow() {
   return <LinkRow to="/settings/addons" icon={<Puzzle size={20} />} title="Addons" value={value} />;
 }
 
+/** Settings -> Jam, with the room this browser is in, if any. */
+function JamLinkRow() {
+  const roomCode = useJam((s) => s.roomCode);
+  return <LinkRow to="/jam" icon={<Radio size={20} />} title="Jam" value={roomCode ? `In room ${roomCode}` : 'Listen together in sync'} />;
+}
+
+/** Settings -> Lyrics Translation, naming the mode and language the lyrics view will use. */
+function LyricsTranslationLinkRow() {
+  const mode = useTranslationSettings((s) => s.mode);
+  const language = useTranslationSettings((s) => s.language);
+  const apiKey = useTranslationSettings((s) => s.apiKey);
+  const value = mode === 'Hinglish' ? (apiKey.trim() ? 'Hinglish' : 'Hinglish · offline') : `${mode} · ${languageName(language)}`;
+  return <LinkRow to="/settings/lyrics-translation" icon={<Languages size={20} />} title="Lyrics Translation" value={value} />;
+}
+
 /** Settings -> Connect to Phone, under Listen Together as on the phone. */
 function ConnectLinkRow() {
   const snapshot = useConnect((s) => s.snapshot);
@@ -80,6 +98,9 @@ export default function SettingsPage() {
   const match = (title: string) => !q || title.toLowerCase().includes(q);
   const accountMatch = match('Accounts') || match('Account & Integrations');
   const listenTogetherMatch = match('Listen Together');
+  const jamMatch = match('Jam');
+  const aboutMatch = match('About') || match('Version') || match('License');
+  const lyricsTranslationMatch = match('Lyrics Translation') || match('Hinglish') || match('Translate');
   const addonsMatch = config.desktop && (match('Addons') || match('Sources'));
   const desktopMatch = config.desktop && (match('Desktop') || match('Tray') || match('Menu Bar'));
   const playbackMatch =
@@ -88,9 +109,10 @@ export default function SettingsPage() {
     addonsMatch ||
     desktopMatch ||
     playbackMatch ||
+    lyricsTranslationMatch ||
     ['Downloads', 'Content Preference', 'Appearance'].some((title) => match(title));
   const connectMatch = config.desktop && match('Connect to Phone');
-  const anyMatch = accountMatch || listenTogetherMatch || connectMatch || generalMatch;
+  const anyMatch = accountMatch || listenTogetherMatch || jamMatch || connectMatch || generalMatch || aboutMatch;
 
   return (
     <div className={settingsUi.centered}>
@@ -123,7 +145,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Accounts */}
-        {(accountMatch || listenTogetherMatch || connectMatch) && (
+        {(accountMatch || listenTogetherMatch || jamMatch || connectMatch) && (
           <>
             <h2 className={settingsUi.sectionHeaderFirst}>Accounts</h2>
             <Card>
@@ -133,6 +155,7 @@ export default function SettingsPage() {
               {listenTogetherMatch && (
                 <LinkRow to="/settings/listen-together" icon={<Users size={20} />} title="Listen Together" value={party.code ? `In party ${party.code}` : 'Listen in sync with friends'} />
               )}
+              {jamMatch && <JamLinkRow />}
               {connectMatch && <ConnectLinkRow />}
             </Card>
           </>
@@ -148,6 +171,7 @@ export default function SettingsPage() {
             {playbackMatch && (
               <LinkRow to="/settings/playback" icon={<PlayCircle size={20} />} title="Playback" value="Autoplay, crossfade, Automix" />
             )}
+            {lyricsTranslationMatch && <LyricsTranslationLinkRow />}
             {match('Content Preference') && (
               <LinkRow to="/settings/content" icon={<Video size={20} />} title="Content Preference" value="Music-only playback" />
             )}
@@ -157,6 +181,12 @@ export default function SettingsPage() {
             {desktopMatch && (
               <LinkRow to="/settings/desktop" icon={<Monitor size={20} />} title="Desktop" value={DESKTOP_DETAIL} />
             )}
+          </Card>
+        )}
+
+        {aboutMatch && (
+          <Card className="mt-4 mb-4">
+            <LinkRow to="/about" icon={<Info size={20} />} title="About ANXHIFY" value={`Version ${APP_VERSION}`} />
           </Card>
         )}
 

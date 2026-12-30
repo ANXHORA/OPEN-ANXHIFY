@@ -47,10 +47,16 @@ export const pages: PageRoute[] = [
   { path: '/settings/discord', load: () => import('@/pages/DiscordSettingsPage'), skeleton: <PlainSkeleton /> },
   { path: '/settings/connect', load: () => import('@/pages/ConnectSettingsPage'), skeleton: <PlainSkeleton /> },
   { path: '/settings/listen-together', load: () => import('@/pages/ListenTogetherPage'), skeleton: <PlainSkeleton /> },
+  { path: '/settings/lyrics-translation', load: () => import('@/pages/LyricsTranslationSettingsPage'), skeleton: <PlainSkeleton /> },
+  { path: '/jam', load: () => import('@/pages/JamPage'), skeleton: <PlainSkeleton /> },
+  { path: '/jam/:code', load: () => import('@/pages/JamPage'), skeleton: <PlainSkeleton /> },
+  { path: '/about', load: () => import('@/pages/AboutPage'), skeleton: <PlainSkeleton /> },
   { path: '/invite/:code', load: () => import('@/pages/ListenTogetherPage'), skeleton: <PlainSkeleton /> },
   { path: '/extension', load: () => import('@/pages/ExtensionPage'), skeleton: <PlainSkeleton /> },
   { path: '/anxhora-auth', load: () => import('@/pages/AnxhoraAuthPage'), skeleton: <PlainSkeleton /> },
   { path: '/debug', load: () => import('@/pages/DebugPage'), skeleton: <PlainSkeleton /> },
+  // A bare six-character Jam room code, e.g. https://anxhify.anxhora.shop/ABC123.
+  { path: '/:code', load: () => import('@/pages/JamCodePage'), skeleton: <PlainSkeleton /> },
 ];
 
 export const notFound: PageRoute = { path: '*', load: () => import('@/pages/NotFoundPage'), skeleton: <PlainSkeleton /> };

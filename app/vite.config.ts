@@ -4,6 +4,16 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
+// The web player's own version reads on the About page; it comes from this package.json.
+function appVersion(): string {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: string };
+    return pkg.version?.trim() || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
 // The development extension's id, pinned by its manifest `key`
 // (extension/dev-key/). Read at build time so the page can message it.
 function devExtensionId(): string {
@@ -32,6 +42,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react(), tailwindcss()],
     define: {
       DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),
+      __APP_VERSION__: JSON.stringify(appVersion()),
     },
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

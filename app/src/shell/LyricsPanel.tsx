@@ -18,6 +18,9 @@ import {
 } from '@/lyrics/settings';
 import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
 import { useLyrics, useLyricsUi } from '@/lyrics/useLyrics';
+import { translateLyrics } from '@/lyrics/translation';
+import { useTranslationSettings } from '@/lyrics/translation/settings';
+import { toast } from '@/state/toast';
 import { useIsDarkTheme } from '@/lib/usePageTint';
 import { isWordSynced } from '@/lyrics/model';
 import { parseTtml } from '@/lyrics/parse';
@@ -211,6 +214,7 @@ function LyricsView({
   noBlur = false,
   hasCanvas = false,
   darkSurface = false,
+  translate,
 }: {
   ttml: string;
   full: boolean;
@@ -219,6 +223,8 @@ function LyricsView({
   noBlur?: boolean;
   hasCanvas?: boolean;
   darkSurface?: boolean;
+  /** The lyrics view's Translate button: toggles between the original and the translated lines. */
+  translate?: { on: boolean; busy: boolean; toggle: () => void; title: string };
 }) {
   const host = useRef<HTMLDivElement>(null);
   const element = useRef<AmLyricsElement | null>(null);
@@ -233,7 +239,6 @@ function LyricsView({
   const offsetEpochRef = useRef(0);
   const [elReady, setElReady] = useState(false);
   const [romanization, setRomanization] = useState(false);
-  const [translation, setTranslation] = useState(false);
   const isDarkTheme = useIsDarkTheme();
   // Keep light dark-text styling on the light frosted glass panel (`!isDarkTheme`) unless Canvas/fullscreen provides dark backing.
   const isLightPanel = !full && !hasCanvas && !darkSurface && !isDarkTheme;
@@ -478,12 +483,6 @@ function LyricsView({
     void el.toggleRomanization();
     setRomanization(el.showRomanization);
   };
-  const toggleTranslation = () => {
-    const el = element.current;
-    if (!el) return;
-    void el.toggleTranslation();
-    setTranslation(el.showTranslation);
-  };
 
   // am-lyrics renders and scrolls itself; it only needs the space. Full screen fades it out at the top and bottom.
   return (
@@ -514,14 +513,14 @@ function LyricsView({
         <button
           type="button"
           className={`grid size-9 place-items-center rounded-pill transition-[background-color,color,scale] active:scale-95 ${
-            translation ? 'bg-quinary text-primary' : 'text-secondary hover:bg-quinary hover:text-primary'
+            translate?.on ? 'bg-quinary text-primary' : 'text-secondary hover:bg-quinary hover:text-primary'
           }`}
-          title="Translate"
-          aria-label="Translate"
-          aria-pressed={translation}
-          onClick={toggleTranslation}
+          title={translate?.title ?? 'Translate'}
+          aria-label={translate?.title ?? 'Translate'}
+          aria-pressed={translate?.on ?? false}
+          onClick={() => translate?.toggle()}
         >
-          <Languages size={17} />
+          {translate?.busy ? <PillLoader size={15} /> : <Languages size={17} />}
         </button>
       </div>
     </div>
@@ -770,6 +769,55 @@ export function LyricsPanel({
       (lyrics.isFetching && !displayResult) ||
       (Boolean(displayResult) && !fontReady));
   const full = variant === 'full';
+
+  // ---- AI lyrics translation (Hinglish / Literal / Transcribed) -------------------------
+  // The translated lines render as the same TTML with the same timing, so the
+  // highlight keeps following the sung words; the toggle swaps back to the original.
+  const translationProvider = useTranslationSettings((s) => s.provider);
+  const translationApiKey = useTranslationSettings((s) => s.apiKey);
+  const translationBaseUrl = useTranslationSettings((s) => s.baseUrl);
+  const translationModel = useTranslationSettings((s) => s.model);
+  const translationMode = useTranslationSettings((s) => s.mode);
+  const translationLanguage = useTranslationSettings((s) => s.language);
+  const [translated, setTranslated] = useState<Record<string, { ttml: string; label: string }>>({});
+  const [showingTranslation, setShowingTranslation] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const liveTtml = displayResult?.ttml ?? '';
+  const translationCacheKey = `${displayVideoId}|${translationProvider}|${translationModel}|${translationMode}|${translationLanguage}|${liveTtml.length}`;
+  useEffect(() => {
+    setShowingTranslation(false);
+  }, [displayVideoId, translationProvider, translationModel, translationMode, translationLanguage]);
+  const toggleTranslation = async () => {
+    if (translating || !liveTtml) return;
+    if (showingTranslation) {
+      setShowingTranslation(false);
+      return;
+    }
+    const ready = translated[translationCacheKey];
+    if (ready) {
+      setShowingTranslation(true);
+      return;
+    }
+    setTranslating(true);
+    try {
+      const outcome = await translateLyrics(parseTtml(liveTtml), {
+        provider: translationProvider,
+        apiKey: translationApiKey,
+        baseUrl: translationBaseUrl,
+        model: translationModel,
+        mode: translationMode,
+        language: translationLanguage,
+      });
+      setTranslated((prev) => ({ ...prev, [translationCacheKey]: { ttml: outcome.ttml, label: outcome.label } }));
+      setShowingTranslation(true);
+      toast(outcome.label);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Couldn’t translate these lyrics');
+    } finally {
+      setTranslating(false);
+    }
+  };
+  const translatedNow = showingTranslation ? translated[translationCacheKey] : undefined;
   // Karaoke is offered, and cuts, only where the playing song's lyrics are timed word by
   // word: not the previous song's, held on screen while this one loads.
   const singable = useMemo(
@@ -822,7 +870,13 @@ export function LyricsPanel({
       ) : displayResult ? (
         mountReady ? (
           <LyricsView
-            ttml={displayResult.ttml}
+            ttml={translatedNow ? translatedNow.ttml : displayResult.ttml}
+            translate={{
+              on: showingTranslation,
+              busy: translating,
+              toggle: () => void toggleTranslation(),
+              title: showingTranslation ? 'Show original lyrics' : `Translate lyrics (${translationMode})`,
+            }}
             full={full}
             trackId={displayVideoId}
             paused={paused || holdingPrevious}
