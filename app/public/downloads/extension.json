@@ -1,8 +1,8 @@
 {
-  "version": "0.4.5",
-  "builtAt": "2026-12-29T16:24:16.108Z",
+  "version": "0.4.6",
+  "builtAt": "2026-12-30T11:43:29.786Z",
   "files": {
-    "chrome": "anxhify-extension-chrome (0.4.5).zip",
-    "firefox": "anxhify-extension-firefox (0.4.5).zip"
+    "chrome": "anxhify-extension-chrome (0.4.6).zip",
+    "firefox": "anxhify-extension-firefox (0.4.6).zip"
   }
 }
