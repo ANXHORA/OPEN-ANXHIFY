@@ -3,7 +3,7 @@
 # .github/workflows/desktop.yml, one runner per OS.
 appId: in.anxhify.desktop
 productName: ANXHIFY
-copyright: Copyright © Kushagra Singh
+copyright: Copyright © 2026 ANXHORA
 directories:
   output: release
   buildResources: build
@@ -22,6 +22,10 @@ npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
 win:
+  # Used when a code-signing certificate is configured (CSC_LINK); unsigned
+  # builds show no Authenticode publisher, only this app's company name.
+  signtoolOptions:
+    publisherName: ANXHORA
   target:
     - target: nsis
       arch: [x64]
@@ -50,7 +54,7 @@ linux:
   # The package name (@anxhify/desktop) can't name a file; Linux programs are lowercase.
   executableName: anxhify
   category: AudioVideo;Audio;Player
-  maintainer: Kushagra Singh
+  maintainer: ANXHORA
   synopsis: Music player for YouTube Music
   target:
     - target: AppImage

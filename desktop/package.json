@@ -3,7 +3,7 @@
   "private": true,
   "version": "3.3.3",
   "description": "ANXHIFY for Windows, macOS and Linux",
-  "author": "Kushagra Singh",
+  "author": "ANXHORA",
   "homepage": "https://anxhify.anxhora.shop",
   "main": "out/main.cjs",
   "scripts": {
@@ -14,7 +14,7 @@
     "dist": "node scripts/build.mjs --with-app && electron-builder --publish never",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
-    "icon": "node scripts/icon.mjs"
+    "icon": "python scripts/icon.py"
   },
   "devDependencies": {
     "@anxhify/shared": "workspace:*",

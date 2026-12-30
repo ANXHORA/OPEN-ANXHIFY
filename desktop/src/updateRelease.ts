@@ -4,12 +4,12 @@
  * of its installers this machine takes. updates.ts does the fetching,
  * downloading and installing.
  *
- * Releases come from this repository only (ANXHORA/ANXHIFY-WEB): the
+ * Releases come from this repository only (ANXHORA/anxhify-releases): the
  * Android app's releases in ANXHORA/ANXHIFY carry their own
  * version numbers and never a desktop installer to update to.
  */
 
-export const UPDATE_REPO = 'ANXHORA/ANXHIFY-WEB';
+export const UPDATE_REPO = 'ANXHORA/anxhify-releases';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 export const RELEASES_PAGE = `https://github.com/${UPDATE_REPO}/releases/latest`;
 
