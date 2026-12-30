@@ -15,7 +15,7 @@ const fetchRadioMock = vi.fn(async (videoId: string) => ({
     {
       isVideo: false,
       track: {
-        videoId: `${videoId}-next`,
+        videoId: 'RADIONEXT01', // a real 11-character YouTube id: radio candidates must carry one
         title: 'Radio Next',
         artists: [{ id: null, name: 'Artist' }],
         album: null,
@@ -318,7 +318,7 @@ describe('Connect local/remote exclusivity when starting playback on phone', () 
           playing: true,
           tracks: [
             expect.objectContaining({ id: 'eeeeeeeeeee' }),
-            expect.objectContaining({ id: 'eeeeeeeeeee-next' }),
+            expect.objectContaining({ id: 'RADIONEXT01' }),
           ],
         }),
       },

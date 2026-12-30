@@ -121,7 +121,7 @@ vi.mock('@/data/music/api', async (importOriginal) => {
     addToPlaylist: addToPlaylistSpy,
     fetchTrackLinks: async () => trackLinksMock,
     fetchRadio: async () => ({
-      candidates: [{ track: { ...song, videoId: 'v-radio-99', title: 'Radio 99' }, isVideo: false }],
+      candidates: [{ track: { ...song, videoId: 'RADIONEXT99', title: 'Radio 99' }, isVideo: false }],
       seedIsVideo: false,
     }),
   };
@@ -739,7 +739,7 @@ describe('useDesktopPlaybackSync', () => {
 
     await usePlayer.getState().startRadio(first);
     expect(usePlayer.getState().radioActive).toBe(true);
-    expect(usePlayer.getState().queue.map((e) => e.track.videoId)).toEqual(['v-album-a', 'v-radio-99']);
+    expect(usePlayer.getState().queue.map((e) => e.track.videoId)).toEqual(['v-album-a', 'RADIONEXT99']);
 
     usePlayer.getState().stopRadio();
     expect(usePlayer.getState().radioActive).toBe(false);

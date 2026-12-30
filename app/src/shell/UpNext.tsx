@@ -2,12 +2,14 @@
 import { Infinity as InfinityIcon, MoreHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
+import { RadioIcon } from '@/components/icons/MenuIcons';
 import { desktop, useBitPerfectBypass } from '@/desktop';
 import { Artwork } from '@/components/music/Artwork';
 import { formatDuration } from '@/components/music/links';
 import { autoplaySectionStart, upcomingUserQueueIndices, type QueueEntry } from '@/playback/queue/timeline';
 import { useTurnOnAutomix } from '@/shell/AutomixWarning';
 import { CROSSFADE_CHOICES, usePlayer } from '@/state/player';
+import { toast } from '@/state/toast';
 
 // Circular buttons matching FullScreenPlayer's ╬ô├┐├Ñ and ╬ô├»┬╗ circles (key colour when AutoPlay is on).
 const circleButton =
@@ -388,6 +390,17 @@ export function UpNext({ sidePanel = false }: { sidePanel?: boolean }) {
             ))}
             <MenuItem disabled={mixerBypassed} checked={automix} onSelect={() => (close(), automixWarning.turnOn())}>
               Automix
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              icon={<RadioIcon size={17} />}
+              onSelect={() => {
+                close();
+                const track = queue[index]?.track;
+                if (track) void usePlayer.getState().startRadio(track).catch(() => toast('Couldn\u2019t start a radio for this song'));
+              }}
+            >
+              Start radio for this song
             </MenuItem>
           </Menu>
         )}

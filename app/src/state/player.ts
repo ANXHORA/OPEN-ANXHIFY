@@ -4,7 +4,7 @@ import type { Track } from '@/data/music/types';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { queryClient } from '@/lib/queryClient';
-import { extendStation } from '@/playback/queue/builder';
+import { extendRadio } from '@/playback/radio/radio';
 import {
   applyJump,
   asEntry,
@@ -997,8 +997,8 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     const activeRemote = remote();
     if (activeRemote) {
       const { fetchRadio } = await import('@/data/music/api');
-      const { candidates, seedIsVideo } = await fetchRadio(track.videoId).catch(() => ({ candidates: [], seedIsVideo: false }));
-      const extra = extendStation([track], candidates, RADIO_LENGTH, seedIsVideo && !musicOnlyActive());
+      const { candidates } = await fetchRadio(track.videoId).catch(() => ({ candidates: [] }));
+      const extra = extendRadio([track], candidates, RADIO_LENGTH);
       const stillRemote = remote();
       if (stillRemote) {
         stillRemote.playTracks([track, ...extra], 0);
@@ -1023,16 +1023,11 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     intent();
     try {
       const { fetchRadio } = await import('@/data/music/api');
-      const { candidates, seedIsVideo } = await fetchRadio(track.videoId);
+      const { candidates } = await fetchRadio(track.videoId);
       const now = get();
       // Cancelled or moved on while the station loaded: no longer wanted.
       if (myRadioToken !== radioToken || !now.radioActive || now.queue[now.index]?.track.videoId !== track.videoId) return;
-      const extra = extendStation(
-        now.queue.map((e) => e.track),
-        candidates,
-        RADIO_LENGTH,
-        seedIsVideo && !musicOnlyActive(),
-      );
+      const extra = extendRadio(now.queue.map((e) => e.track), candidates, RADIO_LENGTH);
       set({ queue: [...now.queue, ...extra.map((t) => asEntry(t, 'context', source))] });
       exhaustedSeeds.delete(track.videoId);
       trackLog.i(`radio: ${extra.length} tracks from ${track.title}`, track.videoId);
@@ -1779,15 +1774,9 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
   refilling ??= (async () => {
     try {
       const { fetchRadio } = await import('@/data/music/api');
-      const { candidates, seedIsVideo } = await fetchRadio(seed.videoId);
+      const { candidates } = await fetchRadio(seed.videoId);
       const current = usePlayer.getState();
-      const extra = extendStation(
-        current.queue.map((e) => e.track),
-        candidates,
-        needed,
-        // Music-only stations stay on catalogue cuts even when a video seeded them.
-        seedIsVideo && !musicOnlyActive(),
-      );
+      const extra = extendRadio(current.queue.map((e) => e.track), candidates, needed);
       if (!extra.length) {
         exhaustedSeeds.add(seed.videoId);
         return;

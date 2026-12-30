@@ -1,5 +1,6 @@
 import type { YTMusic, YTNodes } from 'youtubei.js/web';
 import type { Candidate } from '@/playback/queue/builder';
+import type { RadioCandidate } from '@/playback/radio/radio';
 import { getInnertube, getMusicClient, getSignedInnertube } from '@/playback/youtube/innertube';
 import { isExactArtistMatch, normalizedArtistName } from '@/lib/artistCredits';
 import { best, queries, type MatchTarget } from '@/data/match/trackMatcher';
@@ -29,7 +30,14 @@ import type {
   Suggestions,
   Track,
 } from './types';
-import { statedMusicVideoTypes, statedVideo } from './videoType';
+import {
+  MUSIC_VIDEO_TYPE_OMV,
+  MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
+  MUSIC_VIDEO_TYPE_UGC,
+  musicVideoTypeFromRaw,
+  statedMusicVideoTypes,
+  statedVideo,
+} from './videoType';
 
 // The browse pages' requests, through YouTube.js's music namespace (prompt
 // §5.1). Each returns a view model; continuations are passed back as opaque
@@ -359,32 +367,126 @@ function isMusicVideo(item: YTNodes.PlaylistPanelVideo): boolean {
   return statedVideo(types) ?? (types.length ? true : !item.album);
 }
 
-/** A station, and which cut it was seeded on: a music video's station is built from music videos. */
+/** A station: the catalogue songs its radio suggests, and which cut the seed itself is. */
 export interface Radio {
-  candidates: Candidate[];
+  candidates: RadioCandidate[];
   /** [videoId] is itself a music video, not the catalogue song. */
   seedIsVideo: boolean;
 }
 
+/** Text of an InnerTube text node: `runs` joined, or `simpleText`. */
+function rawRunsText(node: unknown): string {
+  const n = node as { runs?: { text?: string }[]; simpleText?: string } | undefined;
+  return n?.runs?.map((r) => r.text ?? '').join('') ?? n?.simpleText ?? '';
+}
+
+/** The `playlistPanelRenderer.contents` of a raw `next` answer: where the watch queue lives. */
+function watchPanelRows(data: unknown): Raw[] {
+  const panel = collect(data, 'playlistPanelRenderer')[0];
+  const contents = panel?.contents;
+  return Array.isArray(contents) ? (contents as Raw[]) : [];
+}
+
+/** The `playlistPanelVideoRenderer`s a raw watch-queue row holds: one, or a wrapper's pair. */
+function rawPanelCuts(row: Raw): Raw[] {
+  const wrapper = row.playlistPanelVideoWrapperRenderer as Raw | undefined;
+  if (wrapper) {
+    const cuts: Raw[] = [];
+    const primary = (wrapper.primaryRenderer as Raw | undefined)?.playlistPanelVideoRenderer as Raw | undefined;
+    if (primary) cuts.push(primary);
+    for (const counterpart of (wrapper.counterpart as Raw[] | undefined) ?? []) {
+      const cut = ((counterpart as Raw).counterpartRenderer as Raw | undefined)?.playlistPanelVideoRenderer as Raw | undefined;
+      if (cut) cuts.push(cut);
+    }
+    return cuts;
+  }
+  const single = row.playlistPanelVideoRenderer as Raw | undefined;
+  return single ? [single] : [];
+}
+
+/** `3:45` / `1:02:03` to seconds. */
+function clockSeconds(text: string): number | null {
+  const parts = text.trim().split(':').map(Number);
+  if (!parts.length || parts.some((p) => !Number.isFinite(p))) return null;
+  return parts.reduce((total, part) => total * 60 + part, 0) || null;
+}
+
 /**
- * The radio YouTube Music would play after [videoId]: its "RDAMVM" mix, as
- * Innertube.next asks for it on the phone. Signed in it's the user's own
- * station.
+ * One raw watch-queue row as a candidate, read the way InnertubeParser.panelSong does:
+ * the byline's leading runs are the credit; a byline that mentions views is the music
+ * video cut; MUSIC_VIDEO_TYPE_PODCAST_EPISODE is a podcast episode.
+ */
+function rawPanelSong(renderer: Raw): RadioCandidate | null {
+  const videoId = typeof renderer.videoId === 'string' ? renderer.videoId : '';
+  const title = rawRunsText(renderer.title).trim();
+  if (!videoId || !title) return null;
+  const bylineRuns = ((renderer.longBylineText as { runs?: { text?: string }[] } | undefined)?.runs ?? []).map((r) => r.text ?? '');
+  const bullet = bylineRuns.findIndex((run) => run.includes('•'));
+  const artist = (bullet < 0 ? bylineRuns : bylineRuns.slice(0, bullet)).join('').trim();
+  const type = musicVideoTypeFromRaw(renderer) ?? '';
+  const badges = JSON.stringify(renderer.badges ?? []);
+  const isPodcast = type === MUSIC_VIDEO_TYPE_PODCAST_EPISODE || /podcast/i.test(badges);
+  const isVideo = bylineRuns.some((run) => /views/i.test(run)) || type === MUSIC_VIDEO_TYPE_OMV || type === MUSIC_VIDEO_TYPE_UGC;
+  const thumbnails = (renderer.thumbnail as { thumbnails?: { url?: string; width?: number }[] } | undefined)?.thumbnails ?? [];
+  const best = [...thumbnails].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0];
+  const artistNames = artist
+    .split(/\s*(?:,|&|\u00b7|\u2022|;|\bfeat\.?\b|\bft\.?\b|\bwith\b)\s*/i)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  return {
+    track: {
+      videoId,
+      title,
+      artists: (artistNames.length ? artistNames : artist ? [artist] : []).map((name) => ({ name, id: null })),
+      album: null,
+      durationSec: clockSeconds(rawRunsText(renderer.lengthText)),
+      explicit: /explicit/i.test(badges),
+      thumbnail: best?.url ?? null,
+      index: null,
+      plays: null,
+      video: isVideo,
+    },
+    isVideo,
+    isPodcast,
+  };
+}
+
+/**
+ * The radio YouTube Music would play after [videoId]: the same InnerTube `next`
+ * request the Android fork's YtMusicRepository.radio(seedId) makes —
+ * POST /youtubei/v1/next with videoId = seed, playlistId = RDAMVM<seed> (the radio
+ * mix) and isAudioOnly = true, asked as the YTMUSIC client.
  *
- * Most rows carry both cuts of a track, and which one is taken follows what
- * is playing: a music video's station stays on music videos, a song's on the
- * catalogue cuts. The seed's own row says which of the two it is.
+ * Only catalogue songs come back: music videos and podcast episodes are dropped
+ * here and again by the player's radio filter (playback/radio/radio.ts), and a
+ * paired row's two cuts collapse to its song.
  */
 export async function fetchRadio(videoId: string): Promise<Radio> {
   const yt = await getMusicClient();
-  const panel = await yt.music.getUpNext(videoId, true);
-  const rows = panel.contents as unknown as Raw[];
-  const seedCut = rows.flatMap(panelCuts).find((cut) => cut.video_id === videoId);
-  const seedIsVideo = seedCut ? isMusicVideo(seedCut) : false;
-  return {
-    candidates: rows.map((raw) => panelCandidate(raw, seedIsVideo)).filter((c): c is Candidate => c !== null),
-    seedIsVideo,
-  };
+  const response = await yt.actions.execute('/next', {
+    videoId,
+    playlistId: `RDAMVM${videoId}`,
+    isAudioOnly: true,
+    client: 'YTMUSIC',
+    parse: false,
+  } as never);
+  let seedIsVideo = false;
+  const candidates: RadioCandidate[] = [];
+  const seen = new Set<string>();
+  for (const row of watchPanelRows((response as { data?: unknown }).data)) {
+    const cuts = rawPanelCuts(row)
+      .map(rawPanelSong)
+      .filter((c): c is RadioCandidate => c !== null);
+    if (!cuts.length) continue;
+    const seed = cuts.find((cut) => cut.track.videoId === videoId);
+    if (seed) seedIsVideo = seed.isVideo;
+    // The catalogue cut: a song, not a video or a podcast episode.
+    const song = cuts.find((cut) => !cut.isVideo && !cut.isPodcast);
+    if (!song || seen.has(song.track.videoId)) continue;
+    seen.add(song.track.videoId);
+    candidates.push(song);
+  }
+  return { candidates, seedIsVideo };
 }
 
 /**
