@@ -56,6 +56,11 @@ export default defineConfig(({ command, mode }) => {
       // exactly, so the port must not drift to 5174 when 5173 is busy.
       port: 5173,
       strictPort: true,
+      // The QR sign-in calls its own origin's /api/device/* (functions/api/device/[[path]].ts
+      // in production); in dev this server forwards those two calls to ANXHORA ID.
+      proxy: {
+        '/api/device': { target: 'https://id.anxhora.shop', changeOrigin: true },
+      },
     },
   };
 });

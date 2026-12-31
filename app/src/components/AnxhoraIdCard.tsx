@@ -1,13 +1,15 @@
+import { QrCode } from 'lucide-react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
+import { applyAnxhoraAccount } from '@/anxhora/applyAccount';
 import {
   clearAnxhoraSession,
   getAnxhoraSession,
   startAnxhoraSignIn,
   subscribeAnxhora,
 } from '@/anxhora/session';
+import { openQrSignIn } from '@/anxhora/qrSignIn';
 import { ANXHORA_SUPABASE_ANON_KEY, ANXHORA_SUPABASE_URL } from '@/anxhora/config';
-import { syncAnxhora } from '@/anxhora/sync';
 
 export function useAnxhoraSession() {
   return useSyncExternalStore(subscribeAnxhora, getAnxhoraSession, () => null);
@@ -39,10 +41,12 @@ export function AnxhoraIdCard() {
     };
   }, [session]);
 
+  // Sync now does what a sign-in does: pull, merge, write, push — and apply the
+  // merged settings to the player.
   const runSync = useCallback(() => {
     if (!session) return;
     setSyncState('syncing');
-    void syncAnxhora(session).then((r) => setSyncState(r.ok ? 'ok' : 'error'));
+    void applyAnxhoraAccount(session).then((r) => setSyncState(r.synced ? 'ok' : 'error'));
   }, [session]);
 
   return (
@@ -81,13 +85,23 @@ export function AnxhoraIdCard() {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => startAnxhoraSignIn(location.pathname)}
-          className="shrink-0 rounded-full bg-white px-4 py-1.5 text-[13px] font-semibold text-black hover:bg-white/90"
-        >
-          Sign in
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={openQrSignIn}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[13px] font-semibold text-black hover:bg-white/90"
+          >
+            <QrCode size={15} strokeWidth={2.2} aria-hidden="true" />
+            Sign in with QR
+          </button>
+          <button
+            type="button"
+            onClick={() => startAnxhoraSignIn(location.pathname)}
+            className="rounded-full border border-white/15 px-4 py-1.5 text-[13px] font-medium hover:bg-white/10"
+          >
+            Sign in
+          </button>
+        </div>
       )}
     </div>
   );

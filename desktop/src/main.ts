@@ -21,6 +21,7 @@ import { deleteDownload, downloadExists, findAnimatedArt, handleLocalAudioReques
 import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
+import { devicePoll, deviceStart } from './deviceAuth';
 import {
   disposeExclusiveSync,
   getExclusiveCapabilities,
@@ -524,6 +525,10 @@ app.whenReady().then(async () => {
     if (!fromPage(event) || !mainWindow || process.platform !== 'darwin') return;
     mainWindow.setWindowButtonVisibility(!!on);
   });
+  // ANXHORA ID sign-in by QR (app/src/anxhora/device.ts): the two device endpoints, asked
+  // from here because the page's own origin is not on the auth site's CORS allow-list.
+  ipcMain.handle('anxhora-device:start', (event, payload: unknown) => (fromPage(event) ? deviceStart(payload) : { network: 'forbidden' }));
+  ipcMain.handle('anxhora-device:poll', (event, payload: unknown) => (fromPage(event) ? devicePoll(payload) : { network: 'forbidden' }));
   ipcMain.on('anxhify-desktop:open-external', (event, url: unknown) => {
     if (fromPage(event) && typeof url === 'string') openExternally(url);
   });

@@ -43,7 +43,8 @@ export type TrayPlaybackAction =
   | 'toggleLike'
   | 'startRadio'
   | 'openArtist'
-  | 'openSong';
+  | 'openSong'
+  | 'signInQr';
 
 export interface TrayPlaybackState {
   hasTrack: boolean;
@@ -409,6 +410,12 @@ function installTrayPopupIpc(): void {
         trayPopup?.hide();
         if (trayWindowCreator) showWindow(trayWindowGetter?.() ?? null, trayWindowCreator);
         sendTrayAction(action);
+        break;
+      case 'signInQr':
+        // Open the window and let the page show its QR dialog (app/src/anxhora/qrSignIn.ts).
+        trayPopup?.hide();
+        if (trayWindowCreator) showWindow(trayWindowGetter?.() ?? null, trayWindowCreator);
+        sendTrayAction('signInQr');
         break;
       case 'show':
         trayPopup?.hide();

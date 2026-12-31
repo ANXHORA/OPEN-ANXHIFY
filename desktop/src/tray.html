@@ -637,6 +637,18 @@
                 <span class="badge" id="mute-badge" hidden>Muted</span>
               </button>
 
+              <button class="menu-item" id="btn-qr" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M14 14h3v3h-3z" />
+                  <path d="M20 14v3" />
+                  <path d="M14 20h7" />
+                </svg>
+                <span>Sign in with QR</span>
+              </button>
+
               <button class="menu-item" id="btn-show" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -717,6 +729,7 @@
       const muteLabel = document.getElementById('mute-label');
       const muteBadge = document.getElementById('mute-badge');
       const btnShow = document.getElementById('btn-show');
+      const btnQr = document.getElementById('btn-qr');
       const btnHide = document.getElementById('btn-hide');
       const btnQuit = document.getElementById('btn-quit');
 
@@ -920,6 +933,7 @@
       btnPlBack.addEventListener('click', showMainView);
       btnMute.addEventListener('click', () => api.sendAction('toggleMute'));
       btnShow.addEventListener('click', () => api.sendAction('show'));
+      btnQr.addEventListener('click', () => api.sendAction('signInQr'));
       btnHide.addEventListener('click', () => api.sendAction('hide'));
       btnQuit.addEventListener('click', () => api.sendAction('quit'));
 

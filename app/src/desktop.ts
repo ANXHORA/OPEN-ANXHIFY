@@ -131,7 +131,8 @@ export type TrayAction =
   | 'toggleLike'
   | 'startRadio'
   | 'openArtist'
-  | 'openSong';
+  | 'openSong'
+  | 'signInQr';
 
 export interface ThumbarState {
   hasTrack: boolean;
@@ -188,6 +189,8 @@ export interface ListedDownloadFile {
 interface DesktopApi {
   platform: string;
   deviceHeading?: () => Promise<string | null>;
+  /** ANXHORA ID sign-in by QR: the device endpoints, asked from the main process (no CORS). */
+  anxhoraDevice?: import('@/anxhora/device').AnxhoraDeviceBridge;
   settings: {
     get(): Promise<DesktopSettings>;
     set(change: Partial<DesktopSettings>): Promise<DesktopSettings>;

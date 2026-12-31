@@ -11,6 +11,7 @@ export type TrayPopupAction =
   | 'startRadio'
   | 'openArtist'
   | 'openSong'
+  | 'signInQr'
   | 'show'
   | 'hide'
   | 'quit';

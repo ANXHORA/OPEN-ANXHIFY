@@ -25,6 +25,11 @@ import {
 contextBridge.exposeInMainWorld('anxhifyDesktop', {
   platform: process.platform,
   deviceHeading: () => ipcRenderer.invoke('anxhify-desktop:device-heading'),
+  /** ANXHORA ID sign-in by QR: the device endpoints, asked from the main process (no browser origin, no CORS). */
+  anxhoraDevice: {
+    start: (payload: unknown) => ipcRenderer.invoke('anxhora-device:start', payload),
+    poll: (payload: unknown) => ipcRenderer.invoke('anxhora-device:poll', payload),
+  },
   settings: {
     get: () => ipcRenderer.invoke('anxhify-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('anxhify-desktop:set-settings', change),
@@ -98,7 +103,8 @@ contextBridge.exposeInMainWorld('anxhifyDesktop', {
           | 'toggleLike'
           | 'startRadio'
           | 'openArtist'
-          | 'openSong',
+          | 'openSong'
+          | 'signInQr',
       ) => void,
     ) => {
       const handler = (
@@ -116,7 +122,8 @@ contextBridge.exposeInMainWorld('anxhifyDesktop', {
           | 'toggleLike'
           | 'startRadio'
           | 'openArtist'
-          | 'openSong',
+          | 'openSong'
+          | 'signInQr',
       ) => callback(action);
       ipcRenderer.on('anxhify-playback:tray-action', handler);
       return () => ipcRenderer.removeListener('anxhify-playback:tray-action', handler);

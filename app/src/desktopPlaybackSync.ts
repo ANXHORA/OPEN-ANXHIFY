@@ -10,6 +10,7 @@ import {
 } from '@/data/music/api';
 import { LIKED_MUSIC_PLAYLIST } from '@/data/music/library';
 import type { Track } from '@/data/music/types';
+import { openQrSignIn } from '@/anxhora/qrSignIn';
 import { desktop, type SavedPlayback } from '@/desktop';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { useYtAuth, ytAuthSnapshot } from '@/extension/useYtAuth';
@@ -507,7 +508,8 @@ export function useDesktopPlaybackSync(onNavigate?: (to: string) => void): void 
     const unsubAction = playbackApi.onTrayAction((action) => {
       const { togglePlay, previous, next, toggleShuffle, cycleRepeat, setRepeat, toggleMute, nowPlaying } =
         usePlayer.getState();
-      if (action === 'togglePlay') togglePlay();
+      if (action === 'signInQr') openQrSignIn();
+      else if (action === 'togglePlay') togglePlay();
       else if (action === 'previous') previous();
       else if (action === 'next') next();
       else if (action === 'toggleShuffle') toggleShuffle();

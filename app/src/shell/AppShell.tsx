@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { resumeSession } from '@/party/listenTogether';
 import { startPartySync } from '@/party/partySync';
 import { startConnect } from '@/connect/session';
@@ -25,6 +25,7 @@ import { AutomixOverviewDialog } from './AutomixOverviewDialog';
 import { SongInfoDialog } from './SongInfoDialog';
 import { SoftwareUpdateHost } from './UpdateDialog';
 import { Toaster } from '@/components/Toaster';
+import { QrSignInDialog } from '@/components/QrSignInDialog';
 import { FullScreenPlayer } from './fullScreenLoader';
 import { useRouteMemoryAndScroll } from './navigationMemory';
 
@@ -178,6 +179,7 @@ export function AppShell() {
       <AutomixOverviewDialog />
       <SongInfoDialog />
       {config.desktop && <SoftwareUpdateHost />}
+      <QrSignInDialog />
       <Toaster />
     </div>
   );

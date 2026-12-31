@@ -1,7 +1,8 @@
-import { ArrowUpRight, ChevronsUpDown } from 'lucide-react';
+import { ArrowUpRight, ChevronsUpDown, QrCode } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { useRefreshYtAuth, useSelectChannel, useSetConnected, useYtAuth } from '@/extension/useYtAuth';
+import { openQrSignIn } from '@/anxhora/qrSignIn';
 
 const SIGN_IN_URL = 'https://accounts.google.com/ServiceLogin?service=youtube&continue=https://music.youtube.com/';
 
@@ -11,6 +12,9 @@ const googlePill =
 const pill =
   'self-start rounded-pill bg-key px-3.5 py-[5px] type-[600_13px/18px] text-white hover:brightness-[1.08] disabled:opacity-60';
 const avatar = 'inline-grid flex-none place-items-center rounded-full bg-quinary object-cover type-[600_11px/1] text-secondary';
+/** The PC's own way in: the phone scans, no Google window needed to start. */
+const qrEntry =
+  'inline-flex items-center gap-1.5 self-start rounded-pill px-1 py-0.5 type-callout text-secondary hover:text-primary';
 
 /** Four-colour Google "G" mark (matches Android sharedUi ic_google_g). */
 function GoogleIcon({ size = 18 }: { size?: number }) {
@@ -53,6 +57,9 @@ function Avatar({ src, name, size }: { src: string | null; name: string; size: n
  * There is no sign-in form (prompt §5.3): ANXHIFY uses the YouTube session
  * this browser already has, through the extension. "Continue with Google" opens
  * Google's own sign-in; the extension notices the new session and this updates itself.
+ *
+ * "Sign in with QR" beside it is the ANXHORA ID sign-in: the phone approves a code
+ * on screen (components/QrSignInDialog) and the account's settings and library come in.
  */
 export function AccountButton() {
   const status = useYtAuth();
@@ -67,17 +74,29 @@ export function AccountButton() {
 
   if (!auth.browserSignedIn) {
     return (
-      <a className={googlePill} href={SIGN_IN_URL} target="_blank" rel="noreferrer">
-        <GoogleIcon size={18} />
-        <span>Continue with Google</span>
-      </a>
+      <div className="flex w-full min-w-0 flex-col gap-1">
+        <a className={googlePill} href={SIGN_IN_URL} target="_blank" rel="noreferrer">
+          <GoogleIcon size={18} />
+          <span>Continue with Google</span>
+        </a>
+        <button type="button" className={qrEntry} onClick={openQrSignIn}>
+          <QrCode size={14} strokeWidth={2.2} aria-hidden="true" />
+          <span>Sign in with QR</span>
+        </button>
+      </div>
     );
   }
   if (!auth.connected) {
     return (
-      <button className={pill} onClick={() => connect.mutate(true)} disabled={connect.isPending}>
-        Connect YouTube Music
-      </button>
+      <div className="flex w-full min-w-0 flex-col gap-1">
+        <button className={pill} onClick={() => connect.mutate(true)} disabled={connect.isPending}>
+          Connect YouTube Music
+        </button>
+        <button type="button" className={qrEntry} onClick={openQrSignIn}>
+          <QrCode size={14} strokeWidth={2.2} aria-hidden="true" />
+          <span>Sign in with QR</span>
+        </button>
+      </div>
     );
   }
   if (!auth.active) {
@@ -131,6 +150,15 @@ export function AccountButton() {
             </div>
           ))}
           <MenuSeparator />
+          <MenuItem
+            icon={<QrCode size={16} strokeWidth={2} />}
+            onSelect={() => {
+              close();
+              openQrSignIn();
+            }}
+          >
+            Sign in with QR
+          </MenuItem>
           <MenuItem
             onSelect={() => {
               close();
