@@ -4,6 +4,8 @@
 // session back to /anxhora-auth?access_token=…&refresh_token=…&expires_in=…&state=…
 // and we keep it in localStorage. Same account as the Android app.
 
+import { isNativeShell, openInSystemBrowser } from './nativeShell';
+
 export interface AnxhoraSession {
   accessToken: string;
   refreshToken: string;
@@ -65,20 +67,34 @@ export function subscribeAnxhora(cb: () => void): () => void {
  * an invalid link ("This sign-in link is not valid"). The desktop registers the
  * anxhify:// scheme instead - the same callback the Android app uses, already allowed -
  * and its main process turns the callback into a load of its own /anxhora-auth page.
+ *
+ * The iPhone app (Capacitor, app/ios) is the same: it registers anxhify:// in its
+ * Info.plist, signs in through Safari (a web view cannot follow a custom scheme
+ * back to itself), and nativeShell.ts turns the callback into the same
+ * /anxhora-auth route.
  */
-const DESKTOP_CALLBACK = 'anxhify://auth/callback';
+const CALLBACK = 'anxhify://auth/callback';
 
 /** True inside the Electron desktop shell (app://anxhify). */
 export function isDesktopShell(): boolean {
   return typeof window !== 'undefined' && window.location.protocol === 'app:';
 }
 
+/** Where id.anxhora.shop hands the session back to for this shell. */
+function callbackFor(base: string): string {
+  if (isDesktopShell() || isNativeShell()) return CALLBACK;
+  return `${window.location.origin}${base.replace(/\/$/, '')}/anxhora-auth`;
+}
+
 /** Opens ANXHORA ID sign-in; the browser returns to <base>anxhora-auth. */
 export function startAnxhoraSignIn(returnTo = '/'): void {
   const base = import.meta.env.BASE_URL || '/';
-  const redirect = isDesktopShell()
-    ? DESKTOP_CALLBACK
-    : `${window.location.origin}${base.replace(/\/$/, '')}/anxhora-auth`;
-  const url = `https://id.anxhora.shop/auth/app?redirect=${encodeURIComponent(redirect)}&state=${encodeURIComponent(returnTo)}`;
+  const url = `https://id.anxhora.shop/auth/app?redirect=${encodeURIComponent(callbackFor(base))}&state=${encodeURIComponent(returnTo)}`;
+  if (isNativeShell()) {
+    // iPhone/iPad: Safari opens ANXHORA ID and returns through anxhify://auth/callback;
+    // the web view itself never leaves the player.
+    void openInSystemBrowser(url);
+    return;
+  }
   window.location.href = url;
 }

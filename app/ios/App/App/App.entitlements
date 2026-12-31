@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal links: https://anxhify.anxhora.shop/invite/<CODE>, /jam/<CODE>, ...
+	     Requires the "Associated Domains" capability on the App ID (com.anxhora.anxhify)
+	     and apple-app-site-association served from https://anxhify.anxhora.shop/.well-known/
+	     (see ios/README.md). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:anxhify.anxhora.shop</string>
+	</array>
+</dict>
+</plist>
