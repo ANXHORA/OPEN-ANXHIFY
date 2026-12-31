@@ -403,7 +403,7 @@ describe('AlbumActions', () => {
 
     openMenu();
     act(() => (document.body.querySelectorAll('[role="menuitem"]')[4] as HTMLButtonElement).click());
-    expect(mockCopyText).toHaveBeenCalledWith('https://music.youtube.com/browse/MPREb_123', 'Link copied');
+    expect(mockCopyText).toHaveBeenCalledWith('https://anxhify.anxhora.shop/album/MPREb_123', 'Link copied');
   });
 
   it('shows Apple-style header progress stop button and menu cancel row while album downloads, and Remove when complete', async () => {
@@ -541,7 +541,7 @@ describe('ArtistPage Back & Share buttons', () => {
     expect(shareBtn.className).toContain('right-(--body-gutter)');
     expect(shareBtn.className).toContain('top-[52px]');
     act(() => shareBtn.click());
-    expect(mockCopyText).toHaveBeenCalledWith('https://music.youtube.com/channel/UC_ARTIST_99', 'Link copied');
+    expect(mockCopyText).toHaveBeenCalledWith('https://anxhify.anxhora.shop/artist/UC_ARTIST_99', 'Link copied');
   });
 
   it('keeps crisp luminous overlay icons even when page background is static white', () => {
@@ -567,7 +567,7 @@ describe('ArtistPage Back & Share buttons', () => {
 
 describe('Playlist controls via AlbumActions', () => {
   it('supports order, search, download all, and playlist share URLs when kind="playlist"', () => {
-    expect(playlistShareUrl('VLPL_abc123')).toBe('https://music.youtube.com/playlist?list=PL_abc123');
+    expect(playlistShareUrl('VLPL_abc123')).toBe('https://anxhify.anxhora.shop/playlist/PL_abc123');
     expect(spotifyPlaylistShareUrl('37i9dQZF1DXcBWIGoYBM5M')).toBe(
       'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
     );
@@ -610,6 +610,6 @@ describe('Playlist controls via AlbumActions', () => {
     expect(items).toEqual(['Add to playlist', 'Play next', 'Add to queue', 'Download all', 'Share']);
 
     act(() => (menu!.querySelectorAll('[role="menuitem"]')[4] as HTMLButtonElement).click());
-    expect(mockCopyText).toHaveBeenCalledWith('https://music.youtube.com/playlist?list=PL_abc123', 'Link copied');
+    expect(mockCopyText).toHaveBeenCalledWith('https://anxhify.anxhora.shop/playlist/PL_abc123', 'Link copied');
   });
 });

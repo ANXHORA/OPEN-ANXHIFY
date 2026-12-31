@@ -18,7 +18,7 @@ const SITE_HOSTS = new Set(['anxhify.anxhora.shop', 'www.anxhify.anxhora.shop', 
 /** A Jam room code: 6–8 characters of A-Z and 0-9 (app/src/jam/protocol.ts). */
 const JAM_CODE = /^[A-Z0-9]{6,8}$/;
 
-/** A Listen Together invite code: exactly six letters or digits (app/src/party/invite.ts). */
+/** A Jam invite code: exactly six letters or digits (app/src/party/invite.ts). */
 const PARTY_CODE = /^[A-Za-z0-9]{6}$/;
 
 function jamPath(code: string): string | null {
@@ -42,7 +42,7 @@ export function deepLinkTarget(rawUrl: string): string | null {
       return `/anxhora-auth?${query}`;
     }
     if (host === 'party') {
-      // The old Listen Together party is Jam now: one room system, one server.
+      // The old party link is Jam now: one room system, one server.
       const code = url.pathname.replace(/^\/+|\/+$/g, '');
       return PARTY_CODE.test(code) ? jamPath(code) : null;
     }

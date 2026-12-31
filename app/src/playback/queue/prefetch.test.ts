@@ -49,7 +49,7 @@ describe('pickNextPrefetchEntry', () => {
     expect(pickNextPrefetchEntry({ ...base, fadeActive: true })).toBeNull();
     expect(pickNextPrefetchEntry({ ...base, mixing: true })).toBeNull();
     expect(pickNextPrefetchEntry({ ...base, automix: true, inParty: false })).toBeNull();
-    // Inside a Listen Together party, AutoMix is disabled so normal prefetch stays active.
+    // Inside Jam, AutoMix is disabled so normal prefetch stays active.
     expect(pickNextPrefetchEntry({ ...base, automix: true, inParty: true })?.entry.track.videoId).toBe('b');
   });
 });

@@ -108,7 +108,7 @@ export default function PlaybackSettingsPage() {
     devices: devices.data ?? [],
   });
 
-  // In a Listen Together party every track change is a straight cut (state/player.ts, syncPartyMixing).
+  // In a Jam every track change is a straight cut (state/player.ts, syncPartyMixing).
   const inParty = useJam((state) => Boolean(state.roomId));
   const mixingHeld = mixerBypassed || inParty;
   // Automix overrides the crossfade length, so that row greys out while it is on.
@@ -141,7 +141,7 @@ export default function PlaybackSettingsPage() {
               {mixerBypassed ? (
                 <span className={settingsUi.rowDetail}>Unavailable while Bit-Perfect DAC output is active</span>
               ) : inParty ? (
-                <span className={settingsUi.rowDetail}>Off during a Listen Together party, so everyone changes track together</span>
+                <span className={settingsUi.rowDetail}>Off during Jam, so everyone changes track together</span>
               ) : (
                 automix && <span className={settingsUi.rowDetail}>Not used while Automix is on</span>
               )}
@@ -175,7 +175,7 @@ export default function PlaybackSettingsPage() {
                 {mixerBypassed ? (
                   <span className={settingsUi.rowDetail}>Resumes automatically when switching back to OS mixer</span>
                 ) : (
-                  inParty && <span className={settingsUi.rowDetail}>Resumes when you leave the party</span>
+                  inParty && <span className={settingsUi.rowDetail}>Resumes when you leave Jam</span>
                 )}
               </span>
               <Select

@@ -64,12 +64,12 @@ export default function AddonsPage() {
             checked={playFromAddons}
             onChange={setPlayFromAddons}
           />
-          {/* Off for the length of a party, as on the phone: a sync must never wait on an addon. */}
+          {/* Off for the length of a Jam, as on the phone: a sync must never wait on an addon. */}
           <Toggle
             label="Direct Source Stream"
             detail={
               inParty
-                ? 'Off while you’re in a Listen Together party.'
+                ? 'Off while you’re in a Jam.'
                 : 'Wait for your addons before a song starts, so it plays from one from the first note. Off, a song starts on whichever answers first, and a better copy takes over mid-song.'
             }
             checked={directSourceStream && !inParty}

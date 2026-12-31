@@ -498,7 +498,7 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
         front: () => routed[active]!,
         back: () => routed[1 - active]!,
         current: () => {
-          // A party doesn't mix: every member would blend on their own clock (the phone stops too).
+          // Jam doesn't mix: every member would blend on their own clock (the phone stops too).
           if (partyHooks?.inParty()) return null;
           // Nor under Karaoke: the cut runs on the front deck only (the setting stays as it is).
           if (useKaraoke.getState().on) return null;
@@ -675,7 +675,7 @@ function playDeckAudio(audio: HTMLAudioElement): Promise<void> {
 function syncAutomix() {
   const { automix, status } = usePlayer.getState();
   automixDeferred = false;
-  // A party never mixes, as on the phone (CrossfadeController.mixingHeld): every
+  // Jam never mixes, as on the phone (CrossfadeController.mixingHeld): every
   // member would start the next track at a moment of their own.
   if (!automix || inParty() || decks?.[active]?.engine.isExclusiveActive()) {
     graph?.dj.stop();
@@ -744,7 +744,7 @@ const MUSIC_ONLY_TIMEOUT_MS = 15_000;
 const musicOnlyAnswered = new Set<string>();
 const musicOnlyPending = new Map<string, Promise<void>>();
 
-/** Off in a party, where everyone hears the one cut. */
+/** Off in Jam, where everyone hears the one cut. */
 function musicOnlyActive(): boolean {
   return usePlayer.getState().preferMusicOnly && !partyHooks?.inParty();
 }
@@ -833,7 +833,7 @@ function convertNextMusicOnly(): void {
   if (index >= 0) void convertMusicOnly(index + 1);
 }
 
-// ---- Listen Together's two doors (playback/PartySync.kt) ----------------------------
+// ---- Jam's two doors (playback/PartySync.kt) ----------------------------
 //
 // Every user action reports an intent through [partyHooks]; that is how the
 // party hears about it. What the party does to this player goes through
@@ -2007,7 +2007,7 @@ const VERSION_FADE_MS = 1000;
  * this one plays on, then the two crossfade, so the switch has no gap. The
  * queue entry keeps its place and id; only its track changes.
  *
- * Not in a Listen Together party (which cut to hear is a local choice, and the
+ * Not in Jam (which cut to hear is a local choice, and the
  * party plays one track for everyone), and not while a crossfade or Automix
  * blend is using the spare deck.
  */
@@ -2572,9 +2572,9 @@ function updatePositionState() {
   }
 }
 
-// ---- The party's door (party/partySync.ts): moves the player, reports nothing ----------
+// ---- Jam's door (party/partySync.ts): moves the player, reports nothing ----------
 
-const PARTY_SOURCE: QueueSource = { title: 'Listen Together', type: 'queue' };
+const PARTY_SOURCE: QueueSource = { title: 'Jam', type: 'queue' };
 
 export const partyPlayer = {
   /** Puts the party's running order on the player at [index], at [startSec]; starts it only when [play]. */

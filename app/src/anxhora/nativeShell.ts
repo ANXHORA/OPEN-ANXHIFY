@@ -39,7 +39,7 @@ export function deepLinkTarget(rawUrl: string): string | null {
       return `/anxhora-auth?${query}`;
     }
     if (host === 'party') {
-      // The old Listen Together party is Jam now; there is one server, so ?server= is dropped.
+      // The old party link is Jam now; there is one server, so ?server= is dropped.
       const code = url.pathname.replace(/^\/+|\/+$/g, '');
       return code ? `/jam/${encodeURIComponent(code)}` : null;
     }

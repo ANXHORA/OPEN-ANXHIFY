@@ -106,7 +106,7 @@ export interface LoadOptions {
   autoplay?: boolean;
   /** The queue's metadata for a YouTube Music track: what its addon copy is looked for with. */
   meta?: TrackMeta | null;
-  /** In a Listen Together party: Direct Source Stream stays off, as on the phone, so a sync never waits on an addon. */
+  /** In a Jam: Direct Source Stream stays off, as on the phone, so a sync never waits on an addon. */
   inParty?: boolean;
   /** YouTube's own copy only: a revert, or a substitute that broke. */
   youtubeOnly?: boolean;

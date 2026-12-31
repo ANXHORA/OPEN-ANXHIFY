@@ -52,7 +52,7 @@ function AddonsLinkRow() {
 /** Settings -> Jam, with the room this browser is in, if any. */
 function JamLinkRow() {
   const roomCode = useJam((s) => s.roomCode);
-  return <LinkRow to="/jam" icon={<Radio size={20} />} title="Jam" value={roomCode ? `In room ${roomCode}` : 'Listen together in sync'} />;
+  return <LinkRow to="/settings/jam" icon={<Radio size={20} />} title="Jam" value={roomCode ? `In room ${roomCode}` : 'Listen in sync'} />;
 }
 
 /** Settings -> Lyrics Translation, naming the mode and language the lyrics view will use. */
@@ -64,7 +64,7 @@ function LyricsTranslationLinkRow() {
   return <LinkRow to="/settings/lyrics-translation" icon={<Languages size={20} />} title="Lyrics Translation" value={value} />;
 }
 
-/** Settings -> Connect to Phone, under Listen Together as on the phone. */
+/** Settings -> Connect to Phone, under Jam as on the phone. */
 function ConnectLinkRow() {
   const snapshot = useConnect((s) => s.snapshot);
   const connected = snapshot?.devices.filter((d) => d.connected) ?? [];
@@ -95,7 +95,6 @@ export default function SettingsPage() {
   const q = query.trim().toLowerCase();
   const match = (title: string) => !q || title.toLowerCase().includes(q);
   const accountMatch = match('Accounts') || match('Account & Integrations');
-  const listenTogetherMatch = match('Listen Together');
   const jamMatch = match('Jam');
   const aboutMatch = match('About') || match('Version') || match('License');
   const lyricsTranslationMatch = match('Lyrics Translation') || match('Hinglish') || match('Translate');
@@ -110,7 +109,7 @@ export default function SettingsPage() {
     lyricsTranslationMatch ||
     ['Downloads', 'Content Preference', 'Appearance'].some((title) => match(title));
   const connectMatch = config.desktop && match('Connect to Phone');
-  const anyMatch = accountMatch || listenTogetherMatch || jamMatch || connectMatch || generalMatch || aboutMatch;
+  const anyMatch = accountMatch || jamMatch || connectMatch || generalMatch || aboutMatch;
 
   return (
     <div className={settingsUi.centered}>
@@ -143,15 +142,15 @@ export default function SettingsPage() {
         </div>
 
         {/* Accounts */}
-        {(accountMatch || listenTogetherMatch || jamMatch || connectMatch) && (
+        {(accountMatch || jamMatch || connectMatch) && (
           <>
             <h2 className={settingsUi.sectionHeaderFirst}>Accounts</h2>
             <Card>
               {accountMatch && (
                 <LinkRow to="/settings/account" icon={<User size={20} />} title="Account & Integrations" value="YouTube Music, Spotify, Discord and more" />
               )}
-              {/* One Listen Together: Jam is the only room system (the old party server is gone). */}
-              {(jamMatch || listenTogetherMatch) && <JamLinkRow />}
+              {/* Jam is the only room system. */}
+              {jamMatch && <JamLinkRow />}
               {connectMatch && <ConnectLinkRow />}
             </Card>
           </>
@@ -223,7 +222,7 @@ export default function SettingsPage() {
                 </a>
               ))}
             </p>
-            <p>~YouTube Music &amp; Listen Together Backend</p>
+            <p>~YouTube Music Backend</p>
           </footer>
         )}
       </div>
