@@ -19,8 +19,9 @@ export function isNativeShell(): boolean {
  * The player route a deep link asks for, or null if it is not one we handle.
  *
  *   anxhify://auth/callback?access_token=…  → /anxhora-auth?access_token=…   (ANXHORA ID sign-in)
- *   anxhify://party/<CODE>?server=…         → /invite/<CODE>?server=…        (Jam invite)
- *   https://anxhify.anxhora.shop/invite/<CODE>, /jam/<CODE>, … → the same path
+ *   anxhify://party/<CODE>                  → /jam/<CODE>                    (old party link; Jam now)
+ *   https://anxhify.anxhora.shop/invite/<CODE>, /party/<CODE> → /jam/<CODE>
+ *   https://anxhify.anxhora.shop/jam/<CODE>, /<CODE>           → the same path
  */
 export function deepLinkTarget(rawUrl: string): string | null {
   let url: URL;
@@ -38,17 +39,18 @@ export function deepLinkTarget(rawUrl: string): string | null {
       return `/anxhora-auth?${query}`;
     }
     if (host === 'party') {
+      // The old Listen Together party is Jam now; there is one server, so ?server= is dropped.
       const code = url.pathname.replace(/^\/+|\/+$/g, '');
-      if (!code) return null;
-      const server = url.searchParams.get('server');
-      const query = server ? `?${new URLSearchParams({ server }).toString()}` : '';
-      return `/invite/${encodeURIComponent(code)}${query}`;
+      return code ? `/jam/${encodeURIComponent(code)}` : null;
     }
     return null;
   }
   // Universal links (Associated Domains: applinks:anxhify.anxhora.shop). Every
   // path is a route of this app - /invite/<CODE>, /jam/<CODE>, /<CODE>.
   if ((scheme === 'https' || scheme === 'http') && url.hostname.toLowerCase() === SITE_HOST) {
+    // The old party's invite paths are Jam rooms: /invite/<CODE> and /party/<CODE> → /jam/<CODE>.
+    const legacy = url.pathname.match(/^\/(?:invite|party)\/([A-Za-z0-9]{6})\/?$/);
+    if (legacy) return `/jam/${legacy[1]!.toUpperCase()}`;
     return `${url.pathname}${url.search}${url.hash}`;
   }
   return null;

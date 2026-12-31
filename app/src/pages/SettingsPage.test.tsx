@@ -28,8 +28,8 @@ vi.mock('@/addons/store', () => ({
     selector({ sources: [], loaded: true }),
 }));
 
-vi.mock('@/party/useParty', () => ({
-  useParty: () => ({ code: null }),
+vi.mock('@/jam/session', () => ({
+  useJam: (selector: (s: { roomCode: string | null; roomId: string | null }) => unknown) => selector({ roomCode: null, roomId: null }),
 }));
 
 import SettingsPage from './SettingsPage';

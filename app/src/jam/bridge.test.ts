@@ -88,7 +88,7 @@ describe('Jam bridge cache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('a different ANXHORA ID never gets the previous account’s session, and signing out returns null', async () => {
+  it('a different ANXHORA ID never gets the previous account’s session, and signing out falls back to a guest', async () => {
     const exp = Math.floor(Date.now() / 1000) + 3600;
     signIn('id-token-1');
     let call = 0;
@@ -109,7 +109,35 @@ describe('Jam bridge cache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     session.clearAnxhoraSession();
-    expect(await bridge.jamIdentity()).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Signed out: Jam goes on as a guest (an anonymous data-project user), never the old account.
+    const guest = await bridge.jamIdentity();
+    expect(guest).not.toBeNull();
+    expect(guest?.accessToken).not.toBe('id-token-2');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('with no ANXHORA ID, Jam signs in anonymously to the data project (Android guest Jam)', async () => {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ access_token: jwt('guest-user-1', exp), refresh_token: 'guest-refresh', expires_in: 3600, user: { id: 'guest-user-1', is_anonymous: true } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const bridge = await import('./bridge');
+
+    const identity = await bridge.jamIdentity();
+    expect(identity?.userId).toBe('guest-user-1');
+    expect(identity?.dataUrl).toBe('https://yfvojoftfhbeirjvhfit.supabase.co');
+    expect(identity?.dataAnonKey).toBe('sb_publishable_4PqrfGwZo56z0lTqUYSGrw_9XZ2MTAr');
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://yfvojoftfhbeirjvhfit.supabase.co/auth/v1/signup');
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>).apikey).toBe('sb_publishable_4PqrfGwZo56z0lTqUYSGrw_9XZ2MTAr');
+    expect(JSON.parse(localStorage.getItem('anxhify:jam-guest') ?? '{}')).toMatchObject({ refreshToken: 'guest-refresh' });
+    // Cached: a second call does not sign up again.
+    await bridge.jamIdentity();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

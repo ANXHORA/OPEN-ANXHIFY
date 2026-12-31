@@ -149,18 +149,6 @@ function originOf(url: string | undefined): string | null {
   }
 }
 
-/** ANXHIFY's Listen Together and presence API, on whichever server the user picked. */
-const PARTY_PATH = /^\/(api\/(time|parties|presence|stats\/live)|ws\/parties)(\/|$)/;
-
-function isPartyRequest(request: RequestContext): boolean {
-  if (request.own || request.initiator !== appHost()) return false;
-  try {
-    return PARTY_PATH.test(new URL(request.url).pathname);
-  } catch {
-    return false;
-  }
-}
-
 const LYRIC_HOSTS = new Set<string>(LYRIC_ORIGINS);
 
 /**
@@ -186,23 +174,12 @@ function installHeaderRules(): void {
   installEngine(session.defaultSession, {
     isAppContents: (id) => id !== undefined && mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.webContents.id === id,
     appHost,
-    // The party server accepts the browser origins it lists and native
-    // clients, which send no Origin. The desktop app is the latter, as the
-    // Android app is; its replies then get the CORS headers the page needs.
-    extraRequestHeaders(request, headers) {
-      if (isPartyRequest(request)) deleteHeader(headers, 'origin');
-    },
     extraResponseHeaders(request, headers) {
       if (isLyricRequest(request)) {
         deleteHeader(headers, 'access-control-allow-origin');
         headers['Access-Control-Allow-Origin'] = ['*'];
         return;
       }
-      if (!isPartyRequest(request) || request.resourceType === 'webSocket') return;
-      deleteHeader(headers, 'access-control-allow-origin');
-      headers['Access-Control-Allow-Origin'] = ['*'];
-      headers['Access-Control-Allow-Methods'] = ['GET, POST, OPTIONS'];
-      headers['Access-Control-Allow-Headers'] = ['Content-Type, Authorization'];
     },
   });
   void installRules([APP_ORIGIN, DEV_ORIGIN]);
@@ -367,7 +344,7 @@ function showMainWindow(): void {
 /**
  * The player route a link asks for (deepLinks.ts), or null when the link is not
  * the app's: anxhify://auth/callback?access_token=... (ANXHORA ID sign-in),
- * anxhify://party/<CODE> (Listen Together invite), anxhify://jam/<CODE>, and the
+ * anxhify://party/<CODE> (the old party link), anxhify://jam/<CODE>, and the
  * site's own invite links (https://anxhify.anxhora.shop/<CODE>, /jam/<CODE>,
  * /invite/<CODE>). The ANXHORA ID page hands its callback to this app as the
  * registered anxhify:// client; the player's own /anxhora-auth page then stores

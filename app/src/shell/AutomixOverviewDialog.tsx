@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Track } from '@/data/music/types';
 import { artworkAtPixels } from '@/lib/artwork';
-import { useParty } from '@/party/listenTogether';
+import { useJam } from '@/jam/session';
 import {
   analyzer,
   buildMixTransitionView,
@@ -396,7 +396,7 @@ function AutomixOverviewModal() {
   const pushModalDepth = useUi((s) => s.pushModalDepth);
   const popModalDepth = useUi((s) => s.popModalDepth);
 
-  const inParty = useParty((s) => !!s.code);
+  const inParty = useJam((s) => Boolean(s.roomId));
   const automix = usePlayer((s) => s.automix);
   const automixBars = usePlayer((s) => s.automixBars);
   const automixState = usePlayer((s) => s.automixState);

@@ -59,7 +59,10 @@ export default function JamPage() {
 function SignInFirst() {
   return (
     <>
-      <p className={settingsUi.footer}>Jam uses your ANXHORA ID — the same account as the Android app.</p>
+      <p className={settingsUi.footer}>
+        Jam works without an account — you join as a guest, as on Android. Sign in to ANXHORA ID to bring your name and picture
+        into rooms.
+      </p>
       <section className={`${settingsUi.group} mt-3`}>
         <AnxhoraIdCard />
       </section>
@@ -83,7 +86,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
 
   // Opened from an invite link (/jam/ABC123, /ABC123 or the site root with a code): join once.
   useEffect(() => {
-    if (!inviteCode || !signedIn) return;
+    if (!inviteCode) return;
     if (attemptedInvites.has(inviteCode)) {
       // Already tried in this page lifetime and not in a room (left, ended, or refused): back to Jam.
       if (!busy && !error) navigate('/jam', { replace: true });
@@ -94,19 +97,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
     attemptedInvites.add(inviteCode);
     clearError();
     void joinRoom(inviteCode);
-  }, [inviteCode, signedIn, busy, error, navigate, joinRoom, clearError]);
-
-  if (inviteCode && !signedIn) {
-    return (
-      <>
-        <div className={invite}>
-          <p className={inviteCodeClass}>{inviteCode}</p>
-          <p className={settingsUi.footer}>You’ve been invited to a Jam room. Sign in to join it.</p>
-        </div>
-        <SignInFirst />
-      </>
-    );
-  }
+  }, [inviteCode, busy, error, navigate, joinRoom, clearError]);
 
   if (inviteCode) {
     return (
@@ -189,7 +180,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
           <button
             type="button"
             className={settingsUi.primaryButton}
-            disabled={!signedIn || busy}
+            disabled={busy}
             onClick={() => {
               clearError();
               void createRoom(title, mode);
@@ -222,7 +213,7 @@ function StartOrJoin({ inviteCode }: { inviteCode: string | null }) {
               spellCheck={false}
               onChange={(e) => setCode(e.currentTarget.value)}
             />
-            <button className={settingsUi.primaryButton} type="submit" disabled={!signedIn || busy || !parsedCode}>
+            <button className={settingsUi.primaryButton} type="submit" disabled={busy || !parsedCode}>
               {busy ? 'Joining…' : 'Join'}
             </button>
           </span>
@@ -465,7 +456,9 @@ function InRoom() {
           </button>
         )}
       </div>
-      {!session && <p className={settingsUi.footer}>Your ANXHORA ID session ended — sign in again from Settings to keep hosting.</p>}
+      {!session && (
+        <p className={settingsUi.footer}>You’re in this room as a guest. Sign in to ANXHORA ID from Settings to host with your name.</p>
+      )}
     </>
   );
 }

@@ -103,7 +103,7 @@ export interface JamState {
   clearError: () => void;
 }
 
-const NOT_SIGNED_IN = 'Sign in to ANXHORA ID to use Jam.';
+const NOT_SIGNED_IN = 'Jam is unavailable right now. Check your connection and try again.';
 const MAX_CHAT_LENGTH = 500;
 const SEEN_EVENT_WINDOW = 512;
 const CHAT_WINDOW = 256;
@@ -281,8 +281,10 @@ function readPresence(state: Record<string, unknown>): JamMember[] {
 
 /** This person's display name for chat and presence: the ANXHORA ID email's local part, else "Listener". */
 export function jamDisplayName(): string {
-  const email = getAnxhoraSession()?.email;
-  const local = email?.split('@')[0]?.trim();
+  const session = getAnxhoraSession();
+  // No ANXHORA ID: a guest, as on Android.
+  if (!session) return 'Guest';
+  const local = session.email?.split('@')[0]?.trim();
   return local && local.length > 0 ? local.slice(0, 32) : 'Listener';
 }
 
@@ -907,13 +909,15 @@ subscribeAnxhora(() => {
   dropClient();
 
   const s = useJam.getState();
-  if (s.roomId && (switched || !token)) {
+  if (s.roomId && switched && token) {
+    // A different account signed in: the old one's room is not theirs to stay in.
     void s.leave();
-    if (!token) toast('Signed out of ANXHORA ID — you left the Jam room.');
     return;
   }
   if (s.roomId && s.roomCode) {
-    // Same account, fresh token: get a fresh data-project session and rejoin.
+    // Same account with a fresh token, or signed out (the room goes on as a guest): get a
+    // fresh data-project session and rejoin.
+    if (!token) toast('Signed out of ANXHORA ID — you are in the Jam room as a guest now.');
     void s.joinRoom(s.roomCode);
   }
 });

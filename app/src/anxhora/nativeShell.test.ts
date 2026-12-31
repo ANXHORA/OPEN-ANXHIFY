@@ -13,13 +13,15 @@ describe('deepLinkTarget', () => {
     expect(deepLinkTarget('anxhify://auth/other?access_token=a')).toBeNull();
   });
 
-  it('turns a party link into the invite route', () => {
-    expect(deepLinkTarget('anxhify://party/AB12CD')).toBe('/invite/AB12CD');
-    expect(deepLinkTarget('anxhify://party/AB12CD?server=jam.example.com')).toBe('/invite/AB12CD?server=jam.example.com');
+  it('turns an old party link into the Jam room (there is one room system now)', () => {
+    expect(deepLinkTarget('anxhify://party/AB12CD')).toBe('/jam/AB12CD');
+    expect(deepLinkTarget('anxhify://party/AB12CD?server=jam.example.com')).toBe('/jam/AB12CD');
+    expect(deepLinkTarget('https://anxhify.anxhora.shop/invite/AB12CD?server=jam.example.com')).toBe('/jam/AB12CD');
+    expect(deepLinkTarget('https://anxhify.anxhora.shop/party/AB12CD')).toBe('/jam/AB12CD');
   });
 
   it('passes universal links on anxhify.anxhora.shop through as routes', () => {
-    expect(deepLinkTarget('https://anxhify.anxhora.shop/invite/AB12CD')).toBe('/invite/AB12CD');
+    expect(deepLinkTarget('https://anxhify.anxhora.shop/invite/AB12CD')).toBe('/jam/AB12CD');
     expect(deepLinkTarget('https://anxhify.anxhora.shop/jam/AB12CD?server=x')).toBe('/jam/AB12CD?server=x');
     expect(deepLinkTarget('https://other.example/invite/AB12CD')).toBeNull();
   });

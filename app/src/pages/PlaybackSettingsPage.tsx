@@ -14,7 +14,7 @@ import {
   useExclusiveSupported,
   useSetDesktopSettings,
 } from '@/desktop';
-import { useParty } from '@/party/listenTogether';
+import { useJam } from '@/jam/session';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
 import { useTurnOnAutomix } from '@/shell/AutomixWarning';
 import { BitPerfectMark } from '@/shell/QualityBadge';
@@ -109,7 +109,7 @@ export default function PlaybackSettingsPage() {
   });
 
   // In a Listen Together party every track change is a straight cut (state/player.ts, syncPartyMixing).
-  const inParty = useParty((state) => !!state.code);
+  const inParty = useJam((state) => Boolean(state.roomId));
   const mixingHeld = mixerBypassed || inParty;
   // Automix overrides the crossfade length, so that row greys out while it is on.
   const crossfadeHeld = mixingHeld || automix;

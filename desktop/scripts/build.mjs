@@ -3,7 +3,7 @@
 // site (app) and copies it to renderer/, which is what the app serves.
 //
 //   node scripts/build.mjs              main + preload only
-//   node scripts/build.mjs --with-app   the site too (needs VITE_PARTY_SERVER_URL, as app's build does)
+//   node scripts/build.mjs --with-app   the site too
 
 import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -24,7 +24,7 @@ const addonAuthUrl = (appEnv.ANXHIFY_ADDON_AUTH_URL ?? '').trim();
 if (!addonAuthUrl) console.warn('ANXHIFY_ADDON_AUTH_URL is not set (app/.env.local): addons that ask for ANXHIFY auth won’t work in this build.');
 
 if (process.argv.includes('--with-app')) {
-  // app's own Vite, with its own config (and its check for the party server).
+  // app's own Vite, with its own config.
   const vite = await import(pathToFileURL(vitePath).href);
   await vite.build({ root: appDir, configFile: `${appDir}vite.config.ts`, mode: 'production' });
 

@@ -1,11 +1,10 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronRight, Download, Info, Laptop, Languages, Monitor, Palette, PlayCircle, Puzzle, Radio, Search, User, Users, Video, X } from 'lucide-react';
+import { ChevronRight, Download, Info, Laptop, Languages, Monitor, Palette, PlayCircle, Puzzle, Radio, Search, User, Video, X } from 'lucide-react';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { APP_VERSION, config } from '@/config';
 import { desktop } from '@/desktop';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
-import { useParty } from '@/party/useParty';
 import { useJam } from '@/jam/session';
 import { languageName } from '@/lyrics/translation/languages';
 import { useTranslationSettings } from '@/lyrics/translation/settings';
@@ -89,7 +88,6 @@ const COLOPHON_LINKS = [
 
 /** Main settings page, mirroring the Android SettingsSheet layout. */
 export default function SettingsPage() {
-  const party = useParty();
   // The desktop app's own version (from the main process); null on the web.
   const appVersion = useSoftwareUpdate()?.currentVersion ?? null;
   const [notesOpen, setNotesOpen] = useState(false);
@@ -152,10 +150,8 @@ export default function SettingsPage() {
               {accountMatch && (
                 <LinkRow to="/settings/account" icon={<User size={20} />} title="Account & Integrations" value="YouTube Music, Spotify, Discord and more" />
               )}
-              {listenTogetherMatch && (
-                <LinkRow to="/settings/listen-together" icon={<Users size={20} />} title="Listen Together" value={party.code ? `In party ${party.code}` : 'Listen in sync with friends'} />
-              )}
-              {jamMatch && <JamLinkRow />}
+              {/* One Listen Together: Jam is the only room system (the old party server is gone). */}
+              {(jamMatch || listenTogetherMatch) && <JamLinkRow />}
               {connectMatch && <ConnectLinkRow />}
             </Card>
           </>

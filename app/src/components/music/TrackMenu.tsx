@@ -52,7 +52,7 @@ import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { useUpgrades } from '@/addons/upgrade';
 import { config } from '@/config';
 import { getDesktopLogHeading } from '@/desktop';
-import { useParty } from '@/party/listenTogether';
+import { useJam } from '@/jam/session';
 import {
   cancelDownload,
   clearDownloadFailure,
@@ -436,7 +436,7 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
   const addonsOn = useAddons((s) => s.playFromAddons && s.sources.some((source) => source.enabled));
   const upgrading = useUpgrades((s) => s.upgrading.includes(track.videoId));
   const noBetter = useUpgrades((s) => s.noBetter?.videoId === track.videoId);
-  const inParty = useParty((s) => !!s.code);
+  const inParty = useJam((s) => Boolean(s.roomId));
   const ownSong = !isAddonKey(track.videoId);
   // The addon list loads lazily; the row needs it to know addons are set up.
   useEffect(() => void ensureAddonsLoaded(), []);

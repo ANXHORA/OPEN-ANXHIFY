@@ -7,7 +7,7 @@ import { toast } from '@/state/toast';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { config } from '@/config';
-import { useParty } from '@/party/listenTogether';
+import { useJam } from '@/jam/session';
 import {
   addonName,
   addonsEditor,
@@ -41,7 +41,7 @@ export default function AddonsPage() {
   const setDirectSourceStream = useAddons((s) => s.setDirectSourceStream);
   const lengthSlackSec = useAddons((s) => s.lengthSlackSec);
   const setLengthSlackSec = useAddons((s) => s.setLengthSlackSec);
-  const inParty = useParty((s) => !!s.code);
+  const inParty = useJam((s) => Boolean(s.roomId));
   useEffect(() => void ensureAddonsLoaded(), []);
 
   if (!config.desktop) {

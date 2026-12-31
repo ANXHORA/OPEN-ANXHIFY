@@ -3,10 +3,10 @@
  * of app/src/anxhora/nativeShell.ts (deepLinkTarget) for the Electron shell.
  *
  *   anxhify://auth/callback?access_token=…      → /anxhora-auth?access_token=…   (ANXHORA ID sign-in)
- *   anxhify://party/<CODE>?server=…             → /invite/<CODE>?server=…          (Listen Together invite)
+ *   anxhify://party/<CODE>                      → /jam/<CODE>                      (old party link; Jam now)
  *   anxhify://jam/<CODE>                        → /jam/<CODE>                      (Jam room)
  *   https://anxhify.anxhora.shop/jam/<CODE>     → /jam/<CODE>
- *   https://anxhify.anxhora.shop/invite/<CODE>  → /invite/<CODE>[?server=…]
+ *   https://anxhify.anxhora.shop/invite|party/<CODE> → /jam/<CODE>
  *   https://anxhify.anxhora.shop/<CODE>         → /jam/<CODE>                      (bare Jam invite code)
  *
  * Anything else is not ours: a link opened from the page that lands here goes
@@ -42,10 +42,9 @@ export function deepLinkTarget(rawUrl: string): string | null {
       return `/anxhora-auth?${query}`;
     }
     if (host === 'party') {
+      // The old Listen Together party is Jam now: one room system, one server.
       const code = url.pathname.replace(/^\/+|\/+$/g, '');
-      if (!PARTY_CODE.test(code)) return null;
-      const server = url.searchParams.get('server');
-      return `/invite/${encodeURIComponent(code.toUpperCase())}${server ? `?${new URLSearchParams({ server }).toString()}` : ''}`;
+      return PARTY_CODE.test(code) ? jamPath(code) : null;
     }
     if (host === 'jam') {
       const code = url.pathname.replace(/^\/+|\/+$/g, '');
@@ -57,8 +56,9 @@ export function deepLinkTarget(rawUrl: string): string | null {
     const parts = url.pathname.split('/').filter(Boolean);
     const query = url.search;
     if (parts.length === 2 && parts[0] === 'jam') return jamPath(decodeURIComponent(parts[1]!));
-    if (parts.length === 2 && parts[0] === 'invite' && PARTY_CODE.test(parts[1]!)) {
-      return `/invite/${parts[1]!.toUpperCase()}${query}`;
+    // Old party invites (/invite/<CODE>, /party/<CODE>) are Jam rooms now.
+    if (parts.length === 2 && (parts[0] === 'invite' || parts[0] === 'party') && PARTY_CODE.test(parts[1]!)) {
+      return jamPath(parts[1]!);
     }
     // A bare Jam invite code carries a digit, so an ordinary page (/download, /privacy) is not one.
     if (parts.length === 1 && /\d/.test(parts[0]!) && JAM_CODE.test(parts[0]!.toUpperCase())) {

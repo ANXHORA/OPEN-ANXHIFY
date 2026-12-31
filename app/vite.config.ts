@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 
 // The web player's own version reads on the About page; it comes from this package.json.
 function appVersion(): string {
@@ -24,18 +24,7 @@ function devExtensionId(): string {
   }
 }
 
-// The party server's address stays out of the repo: .env.local here, a
-// Cloudflare Pages variable in production. Without it Listen Together can't
-// make a party, so a production build stops instead of shipping that.
-function requirePartyServer(mode: string): void {
-  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
-  if (!env.VITE_PARTY_SERVER_URL?.trim()) {
-    throw new Error('VITE_PARTY_SERVER_URL is not set (app/.env.local, or the Cloudflare Pages environment).');
-  }
-}
-
 export default defineConfig(({ command, mode }) => {
-  if (command === 'build') requirePartyServer(mode);
   return {
     // Mounted under a path on the site when VITE_BASE is set (e.g. /web/).
     base: process.env.VITE_BASE || '/',
@@ -58,8 +47,11 @@ export default defineConfig(({ command, mode }) => {
       strictPort: true,
       // The QR sign-in calls its own origin's /api/device/* (functions/api/device/[[path]].ts
       // in production); in dev this server forwards those two calls to ANXHORA ID.
+      // Jam's session exchange (functions/api/jam/session.ts in production; the API sends
+      // no CORS headers, so the page asks its own origin). In dev this server forwards it.
       proxy: {
         '/api/device': { target: 'https://id.anxhora.shop', changeOrigin: true },
+        '/api/jam': { target: 'https://api.anxhora.shop', changeOrigin: true, rewrite: (p) => p.replace(/^\/api\/jam/, '/v1/jam') },
       },
     },
   };

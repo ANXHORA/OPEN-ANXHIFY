@@ -10,13 +10,12 @@ describe('deepLinkTarget', () => {
   });
 
   it('turns Listen Together and Jam invites into the player’s routes', () => {
-    expect(deepLinkTarget('anxhify://party/ab12cd')).toBe('/invite/AB12CD');
-    expect(deepLinkTarget('anxhify://party/AB12CD?server=jam.example.com')).toBe('/invite/AB12CD?server=jam.example.com');
+    expect(deepLinkTarget('anxhify://party/ab12cd')).toBe('/jam/AB12CD');
+    expect(deepLinkTarget('anxhify://party/AB12CD?server=jam.example.com')).toBe('/jam/AB12CD');
     expect(deepLinkTarget('anxhify://jam/ab12cd')).toBe('/jam/AB12CD');
     expect(deepLinkTarget('https://anxhify.anxhora.shop/jam/ab12cd')).toBe('/jam/AB12CD');
-    expect(deepLinkTarget('https://anxhify.anxhora.shop/invite/ab12cd?server=jam.example.com')).toBe(
-      '/invite/AB12CD?server=jam.example.com',
-    );
+    expect(deepLinkTarget('https://anxhify.anxhora.shop/invite/ab12cd?server=jam.example.com')).toBe('/jam/AB12CD');
+    expect(deepLinkTarget('https://anxhify.anxhora.shop/party/ab12cd')).toBe('/jam/AB12CD');
     expect(deepLinkTarget('https://anxhify.anxhora.shop/AB12CD')).toBe('/jam/AB12CD');
   });
 

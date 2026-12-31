@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { useUpgrades } from '@/addons/upgrade';
 import { getCachedExclusiveCapabilities, useDesktopSettings } from '@/desktop';
-import { useParty } from '@/party/listenTogether';
+import { useJam } from '@/jam/session';
 import type { AutoDJSnapshot } from '@/playback/automix';
 import type { analyzer as Analyzer } from '@/playback/automix/analysis/analyzer';
 import type { NowPlaying } from '@/state/player';
@@ -69,7 +69,7 @@ export function describeStream(np: NowPlaying): string | null {
 function AutomixLine({ videoId }: { videoId: string }) {
   const state = usePlayer((s) => s.automixState);
   const nextInQueue = usePlayer((s) => s.queue[s.index + 1]?.track.videoId ?? null);
-  const inParty = useParty((s) => !!s.code);
+  const inParty = useJam((s) => Boolean(s.roomId));
   const analyzer = useAnalyzer();
 
   let text: string;

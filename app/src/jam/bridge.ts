@@ -17,7 +17,7 @@
  * flight (a generation counter stops the stale answer from being cached).
  */
 import { getAnxhoraSession } from '@/anxhora/session';
-import { JAM_BRIDGE_URL } from './config';
+import { JAM_BRIDGE_URL, JAM_DATA_KEY, JAM_DATA_URL } from './config';
 
 /**
  * In the Electron desktop shell the exchange is made by the main process
@@ -58,6 +58,28 @@ async function postSession(idToken: string): Promise<Exchange> {
       return { ok: false, network: error instanceof Error ? error.message : String(error) };
     }
   }
+  // A browser asks its own origin (functions/api/jam/session.ts on Cloudflare Pages, api/jam/session.ts
+  // on Vercel, Vite's proxy in development): the API sends no CORS headers, so the page can never read
+  // a direct cross-origin answer. The proxy forwards the Authorization header server-side.
+  try {
+    const response = await fetch(JAM_PROXY_PATH, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}`, Accept: 'application/json' },
+    });
+    // No proxy on this origin (the iPhone shell's capacitor://, a static preview): ask the API directly.
+    if (response.status === 404 || response.status === 405) return postDirect(idToken);
+    const body = await response.text();
+    const date = Date.parse(response.headers.get('Date') ?? '');
+    const proxied = Number(response.headers.get('X-Jam-Server-Time'));
+    const dateMs = Number.isFinite(proxied) && proxied > 0 ? proxied : Number.isFinite(date) ? date : Date.now();
+    return { ok: true, status: response.status, body, dateMs };
+  } catch (error) {
+    return { ok: false, network: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The direct POST, for shells with no same-origin proxy in front of them. */
+async function postDirect(idToken: string): Promise<Exchange> {
   try {
     const response = await fetch(JAM_BRIDGE_URL, {
       method: 'POST',
@@ -70,6 +92,9 @@ async function postSession(idToken: string): Promise<Exchange> {
     return { ok: false, network: error instanceof Error ? error.message : String(error) };
   }
 }
+
+/** The web player's same-origin door to the bridge. */
+const JAM_PROXY_PATH = '/api/jam/session';
 
 export interface JamIdentity {
   dataUrl: string;
@@ -112,6 +137,135 @@ export function invalidateJamBridge(): void {
   cachedForToken = null;
   inFlight = null;
   inFlightToken = null;
+  guestCached = null;
+}
+
+// ---- Guest Jam: the Jam data project's anonymous user -------------------------------
+
+const GUEST_KEY = 'anxhify:jam-guest';
+
+interface GuestTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresAtMs: number;
+}
+
+let guestCached: JamIdentity | null = null;
+let guestInFlight: Promise<GuestTokens | null> | null = null;
+
+function readGuest(): GuestTokens | null {
+  try {
+    const raw = localStorage.getItem(GUEST_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<GuestTokens>;
+    if (typeof saved.accessToken !== 'string' || !saved.accessToken) return null;
+    return {
+      accessToken: saved.accessToken,
+      refreshToken: typeof saved.refreshToken === 'string' ? saved.refreshToken : '',
+      expiresAtMs: typeof saved.expiresAtMs === 'number' ? saved.expiresAtMs : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveGuest(tokens: GuestTokens): void {
+  try {
+    localStorage.setItem(GUEST_KEY, JSON.stringify(tokens));
+  } catch {
+    /* private mode: the guest session lives for this page only */
+  }
+}
+
+function guestFresh(tokens: GuestTokens): boolean {
+  return Date.now() + SKEW_MS < tokens.expiresAtMs;
+}
+
+function toGuestTokens(body: unknown, fallbackRefresh: string): GuestTokens | null {
+  const parsed = (body ?? {}) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; expires_at?: unknown };
+  const accessToken = typeof parsed.access_token === 'string' ? parsed.access_token.trim() : '';
+  if (!accessToken) return null;
+  const ttlMs = (typeof parsed.expires_in === 'number' && parsed.expires_in > 0 ? parsed.expires_in : 3600) * 1000;
+  const expiresAtMs = typeof parsed.expires_at === 'number' ? parsed.expires_at * 1000 : Date.now() + ttlMs;
+  return {
+    accessToken,
+    refreshToken: typeof parsed.refresh_token === 'string' && parsed.refresh_token ? parsed.refresh_token : fallbackRefresh,
+    expiresAtMs,
+  };
+}
+
+/**
+ * The guest's data-project session. The Jam project has anonymous users enabled
+ * and GoTrue creates one on POST /auth/v1/signup with no credentials (the same
+ * call Android 3.3.5's guest Jam makes; `grant_type=anonymous` is not a grant
+ * this project accepts). Kept in localStorage and refreshed like any session.
+ */
+async function guestTokens(): Promise<GuestTokens | null> {
+  const stored = readGuest();
+  if (stored && guestFresh(stored)) return stored;
+  if (guestInFlight) return guestInFlight;
+  guestInFlight = (async (): Promise<GuestTokens | null> => {
+    try {
+      if (stored?.refreshToken) {
+        try {
+          const response = await fetch(`${JAM_DATA_URL}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: { apikey: JAM_DATA_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: stored.refreshToken }),
+          });
+          if (response.ok) {
+            const next = toGuestTokens(await response.json().catch(() => null), stored.refreshToken);
+            if (next) {
+              saveGuest(next);
+              return next;
+            }
+          }
+        } catch {
+          /* the stored guest is gone: a new anonymous user takes its place */
+        }
+      }
+      const response = await fetch(`${JAM_DATA_URL}/auth/v1/signup`, {
+        method: 'POST',
+        headers: { apikey: JAM_DATA_KEY, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!response.ok) {
+        console.warn(`[jam] guest sign-in refused (HTTP ${response.status})`);
+        return null;
+      }
+      const next = toGuestTokens(await response.json().catch(() => null), '');
+      if (!next) {
+        console.warn('[jam] guest sign-in returned no session');
+        return null;
+      }
+      saveGuest(next);
+      return next;
+    } catch (error) {
+      console.warn('[jam] guest sign-in unreachable', error);
+      return null;
+    } finally {
+      guestInFlight = null;
+    }
+  })();
+  return guestInFlight;
+}
+
+/** Jam without an ANXHORA ID: the anonymous data-project user, as on Android. */
+async function guestIdentity(): Promise<JamIdentity | null> {
+  const tokens = await guestTokens();
+  if (!tokens) return null;
+  if (guestCached && guestCached.accessToken === tokens.accessToken) return guestCached;
+  const identity: JamIdentity = {
+    dataUrl: JAM_DATA_URL,
+    dataAnonKey: JAM_DATA_KEY,
+    accessToken: tokens.accessToken,
+    userId: jwtSubject(tokens.accessToken) ?? '',
+    expiresAtMs: Math.min(tokens.expiresAtMs, jwtExpiryMs(tokens.accessToken) ?? Number.POSITIVE_INFINITY),
+    serverNowMs: Date.now(),
+  };
+  if (!identity.userId) return null;
+  guestCached = identity;
+  return identity;
 }
 
 /** The `sub` claim of a JWT, or null when it cannot be read. */
@@ -149,10 +303,12 @@ function fresh(token: string): JamIdentity | null {
   return Date.now() + SKEW_MS < cached.expiresAtMs ? cached : null;
 }
 
-/** The session cached for the current ANXHORA ID token, without asking the bridge — null when none or expired. */
+/** The session cached for the current ANXHORA ID token (or the guest), without asking the bridge — null when none or expired. */
 export function peekJamIdentity(): JamIdentity | null {
   const token = getAnxhoraSession()?.accessToken;
-  return token ? fresh(token) : null;
+  if (token) return fresh(token);
+  const guest = readGuest();
+  return guest && guestFresh(guest) && guestCached?.accessToken === guest.accessToken ? guestCached : null;
 }
 
 /**
@@ -162,7 +318,8 @@ export function peekJamIdentity(): JamIdentity | null {
  */
 export function jamIdentity(): Promise<JamIdentity | null> {
   const idToken = getAnxhoraSession()?.accessToken;
-  if (!idToken || !idToken.trim()) return Promise.resolve(null);
+  // No ANXHORA ID signed in: Jam as a guest, the way Android 3.3.5 does.
+  if (!idToken || !idToken.trim()) return guestIdentity();
   const ready = fresh(idToken);
   if (ready) return Promise.resolve(ready);
   // One exchange at a time per ID token: two callers asking at once must not both create users.

@@ -116,7 +116,7 @@ Node 22+, pnpm 12 (`corepack enable`). Copy `app/.env.example` to `app/.env.loca
 | Cloudflare Pages | `wrangler.toml` -> `pages_build_output_dir = "app/dist"` |
 | Any static host | serve `app/dist` — `_redirects` handles SPA fallback |
 
-`app/.env.production` carries the public build-time values (`VITE_PARTY_SERVER_URL`, `VITE_ANDROID_APP_URL`, `VITE_EXTENSION_ID_CHROMIUM`) so CI builds need no dashboard env.
+`app/.env.production` carries the public build-time values (`VITE_ANDROID_APP_URL`, `VITE_EXTENSION_ID_CHROMIUM`) so CI builds need no dashboard env.
 
 ## Licence
 

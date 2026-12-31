@@ -27,7 +27,6 @@ vi.mock('@/config', () => ({
     extensionFirefoxUrl: '',
     extensionManifestUrl: '',
     androidAppUrl: '',
-    partyServerUrl: '',
   },
 }));
 

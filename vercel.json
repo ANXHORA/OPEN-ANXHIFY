@@ -5,6 +5,6 @@
   "buildCommand": "corepack pnpm --filter @anxhify/app build",
   "outputDirectory": "app/dist",
   "rewrites": [
-    { "source": "/((?!assets/|brand/|downloads/|models/).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|brand/|downloads/|models/|api/).*)", "destination": "/index.html" }
   ]
 }
