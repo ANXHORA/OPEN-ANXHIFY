@@ -30,6 +30,10 @@ contextBridge.exposeInMainWorld('anxhifyDesktop', {
     start: (payload: unknown) => ipcRenderer.invoke('anxhora-device:start', payload),
     poll: (payload: unknown) => ipcRenderer.invoke('anxhora-device:poll', payload),
   },
+  /** ANXHIFY Jam: the ANXHORA ID token to Jam data-project session exchange, done in the main process. */
+  anxhoraJam: {
+    session: (token: string) => ipcRenderer.invoke('anxhora-jam:session', token),
+  },
   settings: {
     get: () => ipcRenderer.invoke('anxhify-desktop:settings'),
     set: (change: unknown) => ipcRenderer.invoke('anxhify-desktop:set-settings', change),

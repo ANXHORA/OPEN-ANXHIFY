@@ -22,6 +22,8 @@ import { configFlush, configGet, configSet } from './configStore';
 import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './playbackStore';
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 import { devicePoll, deviceStart } from './deviceAuth';
+import { jamSession } from './jamBridge';
+import { deepLinkTarget } from './deepLinks';
 import {
   disposeExclusiveSync,
   getExclusiveCapabilities,
@@ -320,8 +322,10 @@ function createMainWindow(): void {
   mainWindow.on('maximize', broadcastWindowState);
   mainWindow.on('unmaximize', broadcastWindowState);
 
-  // Sign-ins open in the app's own browser; every other link in the system's.
+  // Sign-ins open in the app's own browser; invite links open in the player;
+  // every other link in the system's.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (openDeepLink(url)) return { action: 'deny' };
     if (opensInApp(url)) openBrowserWindow(url, mainWindow);
     else openExternally(url);
     return { action: 'deny' };
@@ -329,6 +333,7 @@ function createMainWindow(): void {
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (originOf(url) === PAGE_ORIGIN) return;
     event.preventDefault();
+    if (openDeepLink(url)) return;
     if (opensInApp(url)) openBrowserWindow(url, mainWindow);
     else openExternally(url);
   });
@@ -360,40 +365,37 @@ function showMainWindow(): void {
 }
 
 /**
- * The ANXHORA ID page ends on anxhify://auth/callback?access_token=...&state=... .
- * The browser hands that URL to this app (registered protocol client) and it is turned
- * back into the player's own /anxhora-auth page, which stores the session.
+ * The player route a link asks for (deepLinks.ts), or null when the link is not
+ * the app's: anxhify://auth/callback?access_token=... (ANXHORA ID sign-in),
+ * anxhify://party/<CODE> (Listen Together invite), anxhify://jam/<CODE>, and the
+ * site's own invite links (https://anxhify.anxhora.shop/<CODE>, /jam/<CODE>,
+ * /invite/<CODE>). The ANXHORA ID page hands its callback to this app as the
+ * registered anxhify:// client; the player's own /anxhora-auth page then stores
+ * the session, exactly as in a browser.
  */
-function handleAuthCallback(rawUrl: string): void {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return;
-  }
-  if (url.protocol !== `${AUTH_SCHEME}:` || url.hostname !== 'auth') return;
-  const query = url.search.replace(/^\?/, '');
-  if (!query) return;
+function openDeepLink(rawUrl: string): boolean {
+  const target = deepLinkTarget(rawUrl);
+  if (!target) return false;
   if (!mainWindow) createMainWindow();
   showMainWindow();
-  void mainWindow?.loadURL(`${PAGE_ORIGIN}/anxhora-auth?${query}`);
+  void mainWindow?.loadURL(`${PAGE_ORIGIN}${target}`);
+  return true;
 }
 
-/** The anxhify:// URL in an argv array, if this launch was a sign-in callback. */
+/** The anxhify:// URL in an argv array, if this launch was handed one. */
 function authCallbackIn(argv: readonly string[]): string | null {
   return argv.find((arg) => arg.startsWith(`${AUTH_SCHEME}://`)) ?? null;
 }
 
 app.on('second-instance', (_event, argv) => {
-  const callback = authCallbackIn(argv);
-  if (callback) handleAuthCallback(callback);
-  else showMainWindow();
+  const link = authCallbackIn(argv);
+  if (!link || !openDeepLink(link)) showMainWindow();
 });
 
 // macOS delivers the callback through open-url rather than argv.
 app.on('open-url', (event, url) => {
   event.preventDefault();
-  handleAuthCallback(url);
+  openDeepLink(url);
 });
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
@@ -529,6 +531,11 @@ app.whenReady().then(async () => {
   // from here because the page's own origin is not on the auth site's CORS allow-list.
   ipcMain.handle('anxhora-device:start', (event, payload: unknown) => (fromPage(event) ? deviceStart(payload) : { network: 'forbidden' }));
   ipcMain.handle('anxhora-device:poll', (event, payload: unknown) => (fromPage(event) ? devicePoll(payload) : { network: 'forbidden' }));
+  // ANXHIFY Jam (app/src/jam/bridge.ts): the ANXHORA ID token is exchanged for a
+  // Jam data-project session here, because api.anxhora.shop answers cross-origin
+  // requests with no CORS headers and the page's origin (app://anxhify) can never
+  // read that answer.
+  ipcMain.handle('anxhora-jam:session', (event, token: unknown) => (fromPage(event) ? jamSession(token) : { network: 'forbidden' }));
   ipcMain.on('anxhify-desktop:open-external', (event, url: unknown) => {
     if (fromPage(event) && typeof url === 'string') openExternally(url);
   });
@@ -576,7 +583,7 @@ app.whenReady().then(async () => {
   // Started by the browser handing over a sign-in callback: this first instance has the
   // URL in its own argv, so nothing arrives through second-instance.
   const launchCallback = authCallbackIn(process.argv);
-  if (launchCallback) handleAuthCallback(launchCallback);
+  if (launchCallback) openDeepLink(launchCallback);
 });
 
 app.on('window-all-closed', () => {

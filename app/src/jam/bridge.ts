@@ -19,6 +19,58 @@
 import { getAnxhoraSession } from '@/anxhora/session';
 import { JAM_BRIDGE_URL } from './config';
 
+/**
+ * In the Electron desktop shell the exchange is made by the main process
+ * (desktop/src/jamBridge.ts, through preload's `anxhifyDesktop.anxhoraJam`):
+ * api.anxhora.shop answers cross-origin POSTs with no CORS headers, so a fetch
+ * from app://anxhify is refused before the page can read the answer — Jam then
+ * behaved as if no ANXHORA ID were signed in and no room could be created or
+ * joined. The main process has no Origin header at all, as on Android.
+ */
+export type JamSessionBridgeResult = { status: number; body: unknown; serverNowMs: number } | { network: string };
+
+interface JamSessionBridge {
+  session(token: string): Promise<JamSessionBridgeResult>;
+}
+
+function desktopJamBridge(): JamSessionBridge | null {
+  if (typeof window === 'undefined') return null;
+  const api = (window as { anxhifyDesktop?: { anxhoraJam?: JamSessionBridge } }).anxhifyDesktop;
+  return api?.anxhoraJam ?? null;
+}
+
+/** One exchange's answer, from whichever transport this shell uses. */
+type Exchange = { ok: true; status: number; body: string; dateMs: number } | { ok: false; network: string };
+
+async function postSession(idToken: string): Promise<Exchange> {
+  const viaDesktop = desktopJamBridge();
+  if (viaDesktop) {
+    try {
+      const result = await viaDesktop.session(idToken);
+      if ('network' in result) return { ok: false, network: result.network };
+      return {
+        ok: true,
+        status: result.status,
+        body: typeof result.body === 'string' ? result.body : JSON.stringify(result.body ?? {}),
+        dateMs: result.serverNowMs,
+      };
+    } catch (error) {
+      return { ok: false, network: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  try {
+    const response = await fetch(JAM_BRIDGE_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}`, Accept: 'application/json' },
+    });
+    const body = await response.text();
+    const date = Date.parse(response.headers.get('Date') ?? '');
+    return { ok: true, status: response.status, body, dateMs: Number.isFinite(date) ? date : Date.now() };
+  } catch (error) {
+    return { ok: false, network: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export interface JamIdentity {
   dataUrl: string;
   dataAnonKey: string;
@@ -118,20 +170,15 @@ export function jamIdentity(): Promise<JamIdentity | null> {
   const startedIn = generation;
   const request = (async (): Promise<JamIdentity | null> => {
     try {
-      let response: Response;
-      try {
-        response = await fetch(JAM_BRIDGE_URL, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${idToken}`, Accept: 'application/json' },
-        });
-      } catch (error) {
-        console.warn('[jam] bridge unreachable', error);
+      const exchange = await postSession(idToken);
+      if (startedIn !== generation) return null;
+      if (!exchange.ok) {
+        console.warn('[jam] bridge unreachable', exchange.network);
         return null;
       }
-      const body = await response.text();
-      if (startedIn !== generation) return null;
-      if (!response.ok) {
-        console.warn(`[jam] bridge refused (HTTP ${response.status}): ${body.slice(0, 300)}`);
+      const body = exchange.body;
+      if (exchange.status < 200 || exchange.status >= 300) {
+        console.warn(`[jam] bridge refused (HTTP ${exchange.status}): ${body.slice(0, 300)}`);
         return null;
       }
       let parsed: SessionResponse;
@@ -150,7 +197,7 @@ export function jamIdentity(): Promise<JamIdentity | null> {
       }
       const ttlMs = (typeof parsed.expires_in === 'number' && parsed.expires_in > 0 ? parsed.expires_in : 3600) * 1000;
       const jwtExp = jwtExpiryMs(accessToken);
-      const headerDate = Date.parse(response.headers.get('Date') ?? '');
+      const headerDate = exchange.dateMs;
       const identity: JamIdentity = {
         dataUrl,
         dataAnonKey,
