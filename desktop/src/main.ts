@@ -58,6 +58,18 @@ const COVER_SCHEME = 'anxhify-cover';
 const LOCAL_SCHEME = 'anxhify-local';
 const THUMB_SCHEME = 'anxhify-thumb';
 
+/**
+ * The scheme ANXHORA ID sign-in hands the session back to.
+ *
+ * The web player signs in with `redirect=<origin>/anxhora-auth`, which is an https
+ * origin in a browser. Here the origin is app://anxhify - a scheme only this process
+ * understands - so id.anxhora.shop rejected the link ("This sign-in link is not valid").
+ * The app therefore uses the same callback the Android app uses, anxhify://auth/callback,
+ * which id.anxhora.shop already allows, and registers itself as that scheme's handler.
+ * A registered client is what lets the system browser hand the URL back to us.
+ */
+const AUTH_SCHEME = 'anxhify';
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: APP_SCHEME,
@@ -97,6 +109,10 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
 if (!app.requestSingleInstanceLock()) app.quit();
+
+// ANXHORA ID sign-in returns through anxhify://auth/callback; this is what makes the
+// system hand that URL to this app instead of leaving it to a browser that cannot open it.
+if (!DEV) app.setAsDefaultProtocolClient(AUTH_SCHEME);
 
 let mainWindow: BrowserWindow | null = null;
 let thumbar: ThumbarController | null = null;
@@ -342,7 +358,42 @@ function showMainWindow(): void {
   mainWindow.focus();
 }
 
-app.on('second-instance', showMainWindow);
+/**
+ * The ANXHORA ID page ends on anxhify://auth/callback?access_token=...&state=... .
+ * The browser hands that URL to this app (registered protocol client) and it is turned
+ * back into the player's own /anxhora-auth page, which stores the session.
+ */
+function handleAuthCallback(rawUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return;
+  }
+  if (url.protocol !== `${AUTH_SCHEME}:` || url.hostname !== 'auth') return;
+  const query = url.search.replace(/^\?/, '');
+  if (!query) return;
+  if (!mainWindow) createMainWindow();
+  showMainWindow();
+  void mainWindow?.loadURL(`${PAGE_ORIGIN}/anxhora-auth?${query}`);
+}
+
+/** The anxhify:// URL in an argv array, if this launch was a sign-in callback. */
+function authCallbackIn(argv: readonly string[]): string | null {
+  return argv.find((arg) => arg.startsWith(`${AUTH_SCHEME}://`)) ?? null;
+}
+
+app.on('second-instance', (_event, argv) => {
+  const callback = authCallbackIn(argv);
+  if (callback) handleAuthCallback(callback);
+  else showMainWindow();
+});
+
+// macOS delivers the callback through open-url rather than argv.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  handleAuthCallback(url);
+});
 
 /** The page's Settings → Desktop section (app/src/desktop.ts, through preload.ts). */
 async function serveDesktopSettings(): Promise<void> {
@@ -516,6 +567,11 @@ app.whenReady().then(async () => {
 
   createMainWindow();
   app.on('activate', showMainWindow);
+
+  // Started by the browser handing over a sign-in callback: this first instance has the
+  // URL in its own argv, so nothing arrives through second-instance.
+  const launchCallback = authCallbackIn(process.argv);
+  if (launchCallback) handleAuthCallback(launchCallback);
 });
 
 app.on('window-all-closed', () => {

@@ -57,10 +57,28 @@ export function subscribeAnxhora(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
+/**
+ * Where id.anxhora.shop hands the session back to.
+ *
+ * A browser gets `<origin>/anxhora-auth`. The desktop app is served from app://anxhify,
+ * a scheme only its own process understands, and id.anxhora.shop rejects that target as
+ * an invalid link ("This sign-in link is not valid"). The desktop registers the
+ * anxhify:// scheme instead - the same callback the Android app uses, already allowed -
+ * and its main process turns the callback into a load of its own /anxhora-auth page.
+ */
+const DESKTOP_CALLBACK = 'anxhify://auth/callback';
+
+/** True inside the Electron desktop shell (app://anxhify). */
+export function isDesktopShell(): boolean {
+  return typeof window !== 'undefined' && window.location.protocol === 'app:';
+}
+
 /** Opens ANXHORA ID sign-in; the browser returns to <base>anxhora-auth. */
 export function startAnxhoraSignIn(returnTo = '/'): void {
   const base = import.meta.env.BASE_URL || '/';
-  const redirect = `${window.location.origin}${base.replace(/\/$/, '')}/anxhora-auth`;
+  const redirect = isDesktopShell()
+    ? DESKTOP_CALLBACK
+    : `${window.location.origin}${base.replace(/\/$/, '')}/anxhora-auth`;
   const url = `https://id.anxhora.shop/auth/app?redirect=${encodeURIComponent(redirect)}&state=${encodeURIComponent(returnTo)}`;
   window.location.href = url;
 }

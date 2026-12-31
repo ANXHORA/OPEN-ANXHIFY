@@ -20,6 +20,13 @@ asarUnpack:
   - out/*.node
 npmRebuild: false
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+# ANXHORA ID sign-in returns through anxhify://auth/callback. Declared here so the
+# installer registers the scheme with the OS; the main process also calls
+# app.setAsDefaultProtocolClient at runtime.
+protocols:
+  - name: ANXHIFY sign-in
+    schemes:
+      - anxhify
 
 win:
   # Used when a code-signing certificate is configured (CSC_LINK); unsigned
